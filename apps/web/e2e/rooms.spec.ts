@@ -68,3 +68,29 @@ test("invitee can register and accept a private room invitation", async ({ page,
     await inviteContext.close();
   }
 });
+
+
+test("room host can upload audio and add it to the shared queue", async ({ page }) => {
+  await register(page);
+  await page.goto("/rooms/new");
+  await page.getByPlaceholder("e.g. Late night frequencies").fill("Music upload test room");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page).toHaveURL(/\/rooms\/[0-9a-f-]+$/);
+  const roomUrl = page.url();
+  const roomId = roomUrl.split("/").pop();
+  await page.goto(`/rooms/${roomId}/music`);
+
+  await expect(page.getByRole("heading", { name: "Room music" })).toBeVisible();
+  await page.getByPlaceholder("Track title").fill("Playwright sample track");
+  await page.locator("#audio-upload").setInputFiles({
+    name: "sample.mp3",
+    mimeType: "audio/mpeg",
+    buffer: Buffer.from("ID3playwright-test-audio"),
+  });
+  await page.getByLabel(/I own this audio/).check();
+  await page.getByRole("button", { name: "Upload audio" }).click();
+
+  await expect(page.getByText("Playwright sample track")).toBeVisible();
+  await page.getByRole("button", { name: "Add Playwright sample track to queue" }).click();
+  await expect(page.getByText("Playwright sample track").nth(1)).toBeVisible();
+});
