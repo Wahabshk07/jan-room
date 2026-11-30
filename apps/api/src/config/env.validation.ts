@@ -10,10 +10,11 @@ const environmentSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
 });
 
-export function validateEnvironment(): void {
-  const result = environmentSchema.safeParse(process.env);
+export function validateEnvironment(config: Record<string, unknown>) {
+  const result = environmentSchema.safeParse(config);
   if (!result.success) {
     console.error('Invalid API environment:', z.treeifyError(result.error));
     throw new Error('API environment validation failed');
   }
+  return result.data;
 }
