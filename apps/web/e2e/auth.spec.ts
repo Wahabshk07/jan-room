@@ -36,5 +36,5 @@ test("login shows a useful error for invalid credentials", async ({ page }) => {
   await page.getByLabel("Password").fill("not-the-password");
   await page.getByRole("button", { name: "Log in" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("Email or password is incorrect");
+  await expect(page.getByText("Email or password is incorrect", { exact: true })).toBeVisible();
 });
