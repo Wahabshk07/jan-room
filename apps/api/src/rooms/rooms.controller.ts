@@ -65,6 +65,12 @@ export class RoomsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get(':roomId/invites')
+  listInvites(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
+    return this.rooms.listInvites(roomId, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Delete(':roomId/invites/:inviteId')
   revokeInvite(
     @Param('roomId', ParseUUIDPipe) roomId: string,
