@@ -132,7 +132,7 @@ export class MusicService {
 
   async getPlayback(roomId: string, userId: string) {
     await this.requireMember(roomId, userId);
-    return this.prisma.roomPlaybackState.findUnique({ where: { roomId } }) ?? {
+    return (await this.prisma.roomPlaybackState.findUnique({ where: { roomId } })) ?? {
       roomId, trackId: null, status: 'STOPPED' as const, positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 0,
     };
   }
