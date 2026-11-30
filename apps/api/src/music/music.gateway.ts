@@ -1,0 +1,91 @@
+import {
+  ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
+  SubscribeMessage, WebSocketGateway, WebSocketServer,
+} from '@nestjs/websockets';
+import { JwtService } from '@nestjs/jwt';
+import { Logger } from '@nestjs/common';
+import { Server, Socket } from 'socket.io';
+import { isUUID } from 'class-validator';
+import { MusicService } from './music.service';
+import { PlaybackCommandDto } from './dto/playback-command.dto';
+
+type AuthenticatedSocket = Socket & { data: { userId?: string } };
+
+@WebSocketGateway({
+  namespace: '/music',
+  cors: { origin: process.env.WEB_URL ?? 'http://localhost:3000', credentials: true },
+})
+export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  @WebSocketServer() server!: Server;
+  private readonly logger = new Logger(MusicGateway.name);
+
+  constructor(private readonly jwt: JwtService, private readonly music: MusicService) {}
+
+  async handleConnection(client: AuthenticatedSocket) {
+    const token = client.handshake.auth?.token;
+    if (typeof token !== 'string' || !token) {
+      client.disconnect(true);
+      return;
+    }
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub: string }>(token);
+      if (!payload.sub || !isUUID(payload.sub)) throw new Error('Invalid subject');
+      client.data.userId = payload.sub;
+    } catch {
+      client.disconnect(true);
+    }
+  }
+
+  handleDisconnect(_client: AuthenticatedSocket) {
+    // Socket.IO removes room membership automatically; presence is derived from room sockets.
+  }
+
+  @SubscribeMessage('room:join')
+  async joinRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
+    const userId = client.data.userId;
+    if (!userId || !body || !isUUID(body.roomId)) return { success: false, error: 'INVALID_ROOM' };
+    try {
+      await this.music.canAccessRoom(body.roomId, userId);
+      await client.join(`room:${body.roomId}`);
+      const sockets = await this.server.in(`room:${body.roomId}`).fetchSockets();
+      this.server.to(`room:${body.roomId}`).emit('room:presence', { roomId: body.roomId, onlineCount: sockets.length });
+      const [queue, playback] = await Promise.all([
+        this.music.getQueue(body.roomId, userId),
+        this.music.getPlayback(body.roomId, userId),
+      ]);
+      return { success: true, data: { queue, playback } };
+    } catch {
+      return { success: false, error: 'ROOM_ACCESS_DENIED' };
+    }
+  }
+
+  @SubscribeMessage('playback:command')
+  async playbackCommand(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
+  ) {
+    const userId = client.data.userId;
+    if (!userId || !body || !isUUID(body.roomId) || !body.command) return { success: false, error: 'INVALID_COMMAND' };
+    try {
+      const snapshot = await this.music.commandPlayback(body.roomId, userId, body.command);
+      this.server.to(`room:${body.roomId}`).emit('playback:state', snapshot);
+      return { success: true, data: snapshot };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Playback command failed';
+      return { success: false, error: message };
+    }
+  }
+
+  @SubscribeMessage('queue:changed')
+  async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
+    const userId = client.data.userId;
+    if (!userId || !body || !isUUID(body.roomId)) return { success: false, error: 'INVALID_ROOM' };
+    try {
+      const queue = await this.music.getQueue(body.roomId, userId);
+      this.server.to(`room:${body.roomId}`).emit('queue:state', queue);
+      return { success: true };
+    } catch {
+      return { success: false, error: 'ROOM_ACCESS_DENIED' };
+    }
+  }
+}
