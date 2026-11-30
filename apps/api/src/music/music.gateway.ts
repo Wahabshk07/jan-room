@@ -46,17 +46,18 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('room:join')
   async joinRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
-    if (!userId || !body || !isUUID(body.roomId)) return { success: false, error: 'INVALID_ROOM' };
+    const roomId = body?.roomId;
+    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
     try {
-      await this.music.canAccessRoom(body.roomId, userId);
-      await client.join(`room:${body.roomId}`);
+      await this.music.canAccessRoom(roomId, userId);
+      await client.join(`room:${roomId}`);
       client.data.roomIds ??= new Set<string>();
-      client.data.roomIds.add(body.roomId);
-      const sockets = await this.server.in(`room:${body.roomId}`).fetchSockets();
-      this.server.to(`room:${body.roomId}`).emit('room:presence', { roomId: body.roomId, onlineCount: sockets.length });
+      client.data.roomIds.add(roomId);
+      const sockets = await this.server.in(`room:${roomId}`).fetchSockets();
+      this.server.to(`room:${roomId}`).emit('room:presence', { roomId, onlineCount: sockets.length });
       const [queue, playback] = await Promise.all([
-        this.music.getQueue(body.roomId, userId),
-        this.music.getPlayback(body.roomId, userId),
+        this.music.getQueue(roomId, userId),
+        this.music.getPlayback(roomId, userId),
       ]);
       return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() } } };
     } catch {
@@ -70,14 +71,15 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
     const userId = client.data.userId;
-    if (!userId || !body || !isUUID(body.roomId) || !body.command) return { success: false, error: 'INVALID_COMMAND' };
+    const roomId = body?.roomId;
+    if (!userId || typeof roomId !== 'string' || !isUUID(roomId) || !body.command) return { success: false, error: 'INVALID_COMMAND' };
     try {
       const command = plainToInstance(PlaybackCommandDto, body.command);
       const validationErrors = await validate(command);
       if (validationErrors.length) return { success: false, error: 'INVALID_COMMAND' };
-      const snapshot = await this.music.commandPlayback(body.roomId, userId, command);
+      const snapshot = await this.music.commandPlayback(roomId, userId, command);
       const synchronized = { ...snapshot, serverNow: Date.now() };
-      this.server.to(`room:${body.roomId}`).emit('playback:state', synchronized);
+      this.server.to(`room:${roomId}`).emit('playback:state', synchronized);
       return { success: true, data: synchronized };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Playback command failed';
@@ -88,10 +90,11 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
-    if (!userId || !body || !isUUID(body.roomId)) return { success: false, error: 'INVALID_ROOM' };
+    const roomId = body?.roomId;
+    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
     try {
-      const queue = await this.music.getQueue(body.roomId, userId);
-      this.server.to(`room:${body.roomId}`).emit('queue:state', queue);
+      const queue = await this.music.getQueue(roomId, userId);
+      this.server.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
