@@ -12,6 +12,16 @@ enum UserStatus {
   DISABLED
 }
 
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum RoomMemberRole {
+  HOST
+  MEMBER
+}
+
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   email        String        @unique @db.VarChar(254)
@@ -20,6 +30,9 @@ model User {
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   profile      UserProfile?
   sessions     AuthSession[]
+  roomsCreated Room[]        @relation("RoomCreator")
+  roomMemberships RoomMember[]
+  roomInvitesCreated RoomInvite[] @relation("InviteCreator")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -54,4 +67,56 @@ model AuthSession {
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@map("auth_sessions")
+}
+
+model Room {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String         @db.VarChar(80)
+  description String?        @db.VarChar(280)
+  visibility  RoomVisibility @default(PUBLIC)
+  capacity    Int            @default(20)
+  memberCount Int            @default(1) @map("member_count")
+  createdById String         @map("created_by_id") @db.Uuid
+  createdBy   User           @relation("RoomCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  members     RoomMember[]
+  invites     RoomInvite[]
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([visibility, createdAt(sort: Desc)])
+  @@index([createdById, createdAt(sort: Desc)])
+  @@map("rooms")
+}
+
+model RoomMember {
+  id       String         @id @default(uuid()) @db.Uuid
+  roomId   String         @map("room_id") @db.Uuid
+  userId   String         @map("user_id") @db.Uuid
+  role     RoomMemberRole @default(MEMBER)
+  room     Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime       @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  @@unique([roomId, userId])
+  @@index([userId, joinedAt(sort: Desc)])
+  @@index([roomId, joinedAt])
+  @@map("room_members")
+}
+
+model RoomInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  roomId      String    @map("room_id") @db.Uuid
+  createdById String    @map("created_by_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  maxUses     Int?      @map("max_uses")
+  useCount    Int       @default(0) @map("use_count")
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("room_invites")
 }

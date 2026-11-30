@@ -12,7 +12,7 @@ export function SiteHeader() {
         <span className="text-lg">jam<span className="text-[#fe6603]">room</span></span>
       </Link>
       <nav className="hidden gap-8 text-sm text-zinc-400 md:flex">
-        <a href="#rooms" className="hover:text-white">Discover rooms</a>
+        <Link href="/rooms" className="hover:text-white">Discover rooms</Link>
         <a href="#how" className="hover:text-white">How it works</a>
       </nav>
       <div className="flex items-center gap-4">
