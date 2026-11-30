@@ -151,6 +151,7 @@ model MusicTrack {
   storageKey     String?       @unique @map("storage_key") @db.VarChar(512)
   mimeType       String?       @map("mime_type") @db.VarChar(100)
   fileSizeBytes  Int?          @map("file_size_bytes")
+  rightsConfirmedAt DateTime?  @map("rights_confirmed_at") @db.Timestamptz(3)
   licenseName    String?       @map("license_name") @db.VarChar(200)
   licenseUrl     String?       @map("license_url") @db.VarChar(2048)
   attribution    String?       @db.VarChar(1000)
