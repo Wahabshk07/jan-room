@@ -1,0 +1,75 @@
+import {
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Req, Res,
+  UploadedFile, UseGuards, UseInterceptors, UsePipes, ValidationPipe, BadRequestException,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { Response, Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { MusicService } from './music.service';
+import { MusicSearchDto } from './dto/music-search.dto';
+import { AddQueueItemDto } from './dto/add-queue-item.dto';
+import { PlaybackCommandDto } from './dto/playback-command.dto';
+
+type AuthRequest = Request & { user: { userId: string } };
+
+@Controller()
+@UseGuards(JwtAuthGuard)
+export class MusicController {
+  constructor(private readonly music: MusicService) {}
+
+  @Get('music/tracks')
+  search(@Query() query: MusicSearchDto, @Req() req: AuthRequest) {
+    return this.music.search(query, req.user.userId);
+  }
+
+  @Post('music/uploads')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
+  upload(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('title') title: string,
+    @Body('artist') artist: string,
+    @Body('licenseConfirmed') licenseConfirmed: string,
+    @Req() req: AuthRequest,
+  ) {
+    if (!title?.trim() || title.length > 200) throw new BadRequestException('A title of up to 200 characters is required');
+    return this.music.createUpload(req.user.userId, file, {
+      title, artist, licenseConfirmed: licenseConfirmed === 'true',
+    });
+  }
+
+  @Get('music/tracks/:trackId/audio')
+  async stream(@Param('trackId', ParseUUIDPipe) trackId: string, @Req() req: AuthRequest, @Res() res: Response) {
+    const audio = await this.music.streamTrack(trackId, req.user.userId);
+    res.setHeader('Content-Type', audio.mimeType);
+    if (audio.size !== undefined) res.setHeader('Content-Length', audio.size);
+    res.setHeader('Cache-Control', 'private, no-store');
+    audio.stream.on('error', () => { if (!res.headersSent) res.status(404); res.end(); });
+    audio.stream.pipe(res);
+  }
+
+  @Get('rooms/:roomId/queue')
+  queue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+    return this.music.getQueue(roomId, req.user.userId);
+  }
+
+  @Post('rooms/:roomId/queue')
+  addQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: AddQueueItemDto) {
+    return this.music.addQueueItem(roomId, req.user.userId, dto.trackId);
+  }
+
+  @Delete('rooms/:roomId/queue/:itemId')
+  removeQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest) {
+    return this.music.removeQueueItem(roomId, itemId, req.user.userId);
+  }
+
+  @Get('rooms/:roomId/playback')
+  playback(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+    return this.music.getPlayback(roomId, req.user.userId);
+  }
+
+  @Post('rooms/:roomId/playback')
+  command(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: PlaybackCommandDto) {
+    return this.music.commandPlayback(roomId, req.user.userId, dto);
+  }
+}
