@@ -46,3 +46,34 @@ export interface RoomInviteCreated {
   expiresAt: string;
   maxUses: number | null;
 }
+
+
+export type MusicProviderId = 'ROYALTY_FREE' | 'UPLOAD' | 'YOUTUBE' | 'SPOTIFY';
+export type ProviderPlaybackKind = 'DIRECT_AUDIO' | 'EMBEDDED_PLAYER' | 'EXTERNAL_DEVICE';
+
+export interface MusicTrackSummary {
+  id: string;
+  provider: MusicProviderId;
+  title: string;
+  artist: string | null;
+  durationMs: number;
+  artworkUrl: string | null;
+  licenseName?: string | null;
+  licenseUrl?: string | null;
+  attribution?: string | null;
+}
+
+export interface RoomQueueItemSummary {
+  id: string;
+  roomId: string;
+  track: MusicTrackSummary;
+  position: number;
+  addedById: string;
+  createdAt: string;
+}
+
+export interface PlaybackCommand {
+  action: 'PLAY' | 'PAUSE' | 'SEEK' | 'STOP' | 'NEXT';
+  trackId?: string;
+  positionMs?: number;
+}
