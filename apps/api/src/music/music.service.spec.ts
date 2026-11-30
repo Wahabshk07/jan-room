@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { MusicService } from './music.service';
 
 describe('MusicService audio validation', () => {
@@ -30,7 +31,7 @@ describe('MusicService playback authorization', () => {
     const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
     const service = new MusicService(prisma as never, {} as never, {} as never);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY' }))
-      .rejects.toMatchObject({ status: 403 });
+      .rejects.toThrow(ForbiddenException);
     expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
   });
 });
