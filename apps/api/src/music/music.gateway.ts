@@ -3,7 +3,6 @@ import {
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
-import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { isUUID } from 'class-validator';
 import { MusicService } from './music.service';
@@ -17,7 +16,6 @@ type AuthenticatedSocket = Socket & { data: { userId?: string } };
 })
 export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
-  private readonly logger = new Logger(MusicGateway.name);
 
   constructor(private readonly jwt: JwtService, private readonly music: MusicService) {}
 
