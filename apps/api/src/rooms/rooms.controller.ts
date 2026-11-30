@@ -3,6 +3,8 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { AcceptInviteDto } from './dto/accept-invite.dto';
 import { CreateRoomDto } from './dto/create-room.dto';
 import { UpdateRoomDto } from './dto/update-room.dto';
 import { ListRoomsDto } from './dto/list-rooms.dto';
@@ -34,8 +36,8 @@ export class RoomsController {
 
   @UseGuards(JwtAuthGuard)
   @Post('invites/accept')
-  acceptInvite(@Req() request: AuthRequest, @Body('token') token: string) {
-    return this.rooms.acceptInvite(token, request.user.userId);
+  acceptInvite(@Req() request: AuthRequest, @Body() dto: AcceptInviteDto) {
+    return this.rooms.acceptInvite(dto.token, request.user.userId);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -84,8 +86,9 @@ export class RoomsController {
     return this.rooms.delete(roomId, request.user.userId);
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':roomId')
-  getById(@Param('roomId', ParseUUIDPipe) roomId: string, @Headers('authorization') _authorization?: string) {
-    return this.rooms.getById(roomId);
+  getById(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: Request & { user?: { userId: string } }) {
+    return this.rooms.getById(roomId, request.user?.userId);
   }
 }
