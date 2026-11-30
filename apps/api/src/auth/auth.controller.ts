@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, Ip, Post, Req, Res, UseGuards,
+  BadRequestException, Body, Controller, Get, Headers, Ip, Post, Req, Res, UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -19,6 +19,14 @@ export class AuthController {
     return { userAgent, ipAddress };
   }
 
+  private assertTrustedOrigin(request: Request) {
+    const origin = request.headers.origin;
+    const expected = process.env.WEB_URL ?? 'http://localhost:3000';
+    if (origin && origin !== expected) {
+      throw new BadRequestException('Request origin is not allowed');
+    }
+  }
+
   private setRefreshCookie(response: Response, token: string, expiresAt: Date) {
     response.cookie(REFRESH_COOKIE, token, {
       httpOnly: true,
@@ -31,11 +39,13 @@ export class AuthController {
 
   @Post('register')
   async register(
+    @Req() request: Request,
     @Body() dto: RegisterDto,
     @Headers('user-agent') userAgent: string,
     @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const result = await this.auth.register(dto, this.metadata(userAgent, ip));
     this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
     return { accessToken: result.accessToken, user: result.user };
@@ -43,11 +53,13 @@ export class AuthController {
 
   @Post('login')
   async login(
+    @Req() request: Request,
     @Body() dto: LoginDto,
     @Headers('user-agent') userAgent: string,
     @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const result = await this.auth.login(dto, this.metadata(userAgent, ip));
     this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
     return { accessToken: result.accessToken, user: result.user };
@@ -60,6 +72,7 @@ export class AuthController {
     @Ip() ip: string,
     @Res({ passthrough: true }) response: Response,
   ) {
+    this.assertTrustedOrigin(request);
     const result = await this.auth.refresh(
       request.cookies?.[REFRESH_COOKIE] as string | undefined,
       this.metadata(userAgent, ip),
@@ -70,6 +83,7 @@ export class AuthController {
 
   @Post('logout')
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    this.assertTrustedOrigin(request);
     await this.auth.logout(request.cookies?.[REFRESH_COOKIE] as string | undefined);
     response.clearCookie(REFRESH_COOKIE, {
       httpOnly: true,
