@@ -13,6 +13,7 @@ CREATE TABLE "music_tracks" (
   "storage_key" VARCHAR(512),
   "mime_type" VARCHAR(100),
   "file_size_bytes" INTEGER,
+  "rights_confirmed_at" TIMESTAMPTZ(3),
   "license_name" VARCHAR(200),
   "license_url" VARCHAR(2048),
   "attribution" VARCHAR(1000),
