@@ -28,6 +28,7 @@ All routes are under `/api/v1`.
 | POST | `/rooms/:roomId/leave` | Member | Leave room; host must delete or transfer ownership |
 | GET | `/rooms/:roomId/members` | Member | List members |
 | POST | `/rooms/:roomId/invites` | Host | Create invitation |
+| GET | `/rooms/:roomId/invites` | Host | List invitation status (never returns token hashes) |
 | DELETE | `/rooms/:roomId/invites/:inviteId` | Host | Revoke invitation |
 | POST | `/rooms/invites/accept` | Authenticated | Accept invitation |
 
@@ -47,7 +48,7 @@ All routes are under `/api/v1`.
 
 - Public room discovery with search and pagination.
 - Authenticated room creation with public/private visibility and capacity.
-- Room details, member list, join/leave, host invite creation and room deletion.
+- Room details, member list, join/leave, room editing, host invite creation/listing/revocation, and room deletion.
 - Invite acceptance flow; authentication redirects back to the invitation URL.
 
 ## Validation
