@@ -9,7 +9,7 @@ import { plainToInstance } from 'class-transformer';
 import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 
-type AuthenticatedSocket = Socket & { data: { userId?: string } };
+type AuthenticatedSocket = Socket & { data: { userId?: string; roomIds?: Set<string> } };
 
 @WebSocketGateway({
   namespace: '/music',
@@ -36,10 +36,10 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   async handleDisconnect(client: AuthenticatedSocket) {
-    for (const room of client.rooms) {
-      if (!room.startsWith('room:')) continue;
+    for (const roomId of client.data.roomIds ?? []) {
+      const room = `room:${roomId}`;
       const sockets = await this.server.in(room).fetchSockets();
-      this.server.to(room).emit('room:presence', { roomId: room.slice(5), onlineCount: sockets.length });
+      this.server.to(room).emit('room:presence', { roomId, onlineCount: sockets.length });
     }
   }
 
@@ -50,6 +50,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       await this.music.canAccessRoom(body.roomId, userId);
       await client.join(`room:${body.roomId}`);
+      client.data.roomIds ??= new Set<string>();
+      client.data.roomIds.add(body.roomId);
       const sockets = await this.server.in(`room:${body.roomId}`).fetchSockets();
       this.server.to(`room:${body.roomId}`).emit('room:presence', { roomId: body.roomId, onlineCount: sockets.length });
       const [queue, playback] = await Promise.all([
