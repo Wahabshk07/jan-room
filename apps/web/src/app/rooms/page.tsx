@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, LockKeyhole, Plus, Search, Users } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
@@ -11,6 +12,7 @@ type RoomPage = { items: Room[]; pagination: { page: number; limit: number; tota
 
 export default function RoomsPage() {
   const { accessToken, user, loading } = useAuth();
+  const router = useRouter();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -18,23 +20,29 @@ export default function RoomsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const load = useCallback(async () => {
-    try {
-      const result = await roomsRequest<RoomPage>(`?page=${page}&limit=12&search=${encodeURIComponent(search)}`);
-      setRooms(result.items);
-      setTotalPages(Math.max(1, result.pagination.totalPages));
-      setError("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not load rooms."); }
+  useEffect(() => {
+    let active = true;
+    const fetchRooms = async () => {
+      try {
+        const result = await roomsRequest<RoomPage>(`?page=${page}&limit=12&search=${encodeURIComponent(search)}`);
+        if (!active) return;
+        setRooms(result.items);
+        setTotalPages(Math.max(1, result.pagination.totalPages));
+        setError("");
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Could not load rooms.");
+      }
+    };
+    void Promise.resolve().then(fetchRooms);
+    return () => { active = false; };
   }, [page, search]);
 
-  useEffect(() => { void load(); }, [load]);
-
   async function join(roomId: string) {
-    if (!accessToken) { window.location.href = "/login"; return; }
+    if (!accessToken) { router.push("/login"); return; }
     setBusyId(roomId);
     try {
       await roomsRequest(`/${roomId}/join`, accessToken, { method: "POST" });
-      window.location.href = `/rooms/${roomId}`;
+      router.push(`/rooms/${roomId}`);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not join room."); }
     finally { setBusyId(""); }
   }
