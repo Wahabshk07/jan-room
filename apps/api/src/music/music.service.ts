@@ -32,7 +32,7 @@ export class MusicService {
     const where: Prisma.MusicTrackWhereInput = {
       isAvailable: true,
       OR: [
-        { provider: MusicProvider.ROYALTY_FREE },
+        { provider: MusicProvider.ROYALTY_FREE, storageKey: { not: null }, licenseName: { not: null }, licenseUrl: { not: null } },
         { provider: MusicProvider.UPLOAD, uploadedById: userId },
       ],
       ...(q ? { AND: [{ OR: [
@@ -134,7 +134,7 @@ export class MusicService {
     await this.requireMember(roomId, userId);
     const track = await this.prisma.musicTrack.findFirst({
       where: { id: trackId, isAvailable: true, OR: [
-        { provider: MusicProvider.ROYALTY_FREE },
+        { provider: MusicProvider.ROYALTY_FREE, storageKey: { not: null }, licenseName: { not: null }, licenseUrl: { not: null } },
         { provider: MusicProvider.UPLOAD, uploadedById: userId },
       ] },
     });
@@ -178,6 +178,7 @@ export class MusicService {
       if (dto.trackId) {
         const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
         if (!track) throw new NotFoundException('Track not found');
+        if (track.provider === MusicProvider.ROYALTY_FREE && (!track.storageKey || !track.licenseName || !track.licenseUrl)) throw new NotFoundException('Track has no verified licensed audio asset');
         if (track.provider === MusicProvider.UPLOAD && track.uploadedById !== userId) {
           const queued = await this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId: track.id } });
           if (!queued) throw new NotFoundException('Track is not available in this room queue');
