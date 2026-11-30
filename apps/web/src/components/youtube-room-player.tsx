@@ -13,18 +13,28 @@ type Player = {
   destroy(): void;
 };
 type YouTubeApi = { Player: new (element: HTMLElement, options: Record<string, unknown>) => Player };
-declare global { interface Window { YT?: YouTubeApi } }
+declare global {
+  interface Window {
+    YT?: YouTubeApi;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
 
 type Props = { videoId: string; status: "PLAYING" | "PAUSED" | "STOPPED"; positionMs: number; anchorAt: string; version: number };
+
+function isYouTubeApiReady() {
+  return typeof window !== "undefined" && typeof window.YT?.Player === "function";
+}
 
 export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, version }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<Player | null>(null);
   const loadedVideo = useRef("");
   const [ready, setReady] = useState(false);
+
   const createPlayer = useCallback(() => {
-    if (!window.YT || !container.current || player.current) return;
-    player.current = new window.YT.Player(container.current, {
+    if (!isYouTubeApiReady() || !container.current || player.current) return;
+    player.current = new window.YT!.Player(container.current, {
       width: "100%", height: "270", videoId,
       playerVars: { controls: 1, playsinline: 1, origin: window.location.origin },
       events: { onReady: () => setReady(true) },
@@ -32,6 +42,25 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
   }, [videoId]);
 
   const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
+
+  useEffect(() => {
+    if (isYouTubeApiReady()) {
+      createPlayer();
+      return;
+    }
+
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      previous?.();
+      createPlayer();
+    };
+
+    return () => {
+      if (window.onYouTubeIframeAPIReady) {
+        window.onYouTubeIframeAPIReady = previous;
+      }
+    };
+  }, [createPlayer]);
 
   useEffect(() => {
     const instance = player.current;
