@@ -26,7 +26,7 @@ describe('Rooms HTTP integration', () => {
 
     const register = async (label: string) => {
       const response = await request(server).post('/api/v1/auth/register').send({
-        email: `${label}-${randomUUID()}@example.com`,
+        email: `${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${randomUUID()}@example.com`,
         password: 'JamRoom-test-password-2026',
         displayName: label,
       }).expect(201);
