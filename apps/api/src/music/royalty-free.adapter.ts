@@ -9,11 +9,16 @@ import { MusicProviderAdapter, ProviderTrack } from './music-provider.interface'
 export class RoyaltyFreeAdapter implements MusicProviderAdapter {
   readonly id = 'ROYALTY_FREE' as const;
 
-  async search(_query: string, _limit: number): Promise<ProviderTrack[]> {
+  async search(query: string, limit: number): Promise<ProviderTrack[]> {
+    // The catalog is populated from the curated database, not this provider stub.
+    void query;
+    void limit;
     return [];
   }
 
-  async getTrack(_providerTrackId: string): Promise<ProviderTrack | null> {
+  async getTrack(providerTrackId: string): Promise<ProviderTrack | null> {
+    // Resolve catalog records through MusicService/Prisma.
+    void providerTrackId;
     return null;
   }
 }
