@@ -46,8 +46,11 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('room:join')
   async joinRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
-    const roomId = body?.roomId;
-    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
+    const requestedRoomId = body?.roomId;
+    if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId)) {
+      return { success: false, error: 'INVALID_ROOM' };
+    }
+    const roomId: string = requestedRoomId;
     try {
       await this.music.canAccessRoom(roomId, userId);
       await client.join(`room:${roomId}`);
@@ -71,10 +74,14 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
     const userId = client.data.userId;
-    const roomId = body?.roomId;
-    if (!userId || typeof roomId !== 'string' || !isUUID(roomId) || !body.command) return { success: false, error: 'INVALID_COMMAND' };
+    const requestedRoomId = body?.roomId;
+    const requestedCommand = body?.command;
+    if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId) || !requestedCommand) {
+      return { success: false, error: 'INVALID_COMMAND' };
+    }
+    const roomId: string = requestedRoomId;
     try {
-      const command = plainToInstance(PlaybackCommandDto, body.command);
+      const command = plainToInstance(PlaybackCommandDto, requestedCommand);
       const validationErrors = await validate(command);
       if (validationErrors.length) return { success: false, error: 'INVALID_COMMAND' };
       const snapshot = await this.music.commandPlayback(roomId, userId, command);
@@ -90,8 +97,11 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
-    const roomId = body?.roomId;
-    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
+    const requestedRoomId = body?.roomId;
+    if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId)) {
+      return { success: false, error: 'INVALID_ROOM' };
+    }
+    const roomId: string = requestedRoomId;
     try {
       const queue = await this.music.getQueue(roomId, userId);
       this.server.to(`room:${roomId}`).emit('queue:state', queue);
