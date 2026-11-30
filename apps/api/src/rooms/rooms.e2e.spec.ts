@@ -104,8 +104,15 @@ describe('Rooms HTTP integration', () => {
     await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/members`)
       .set('Authorization', `Bearer ${memberToken}`).expect(200);
 
+    await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/invites`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(403);
+
     const revocable = await request(server).post(`/api/v1/rooms/${privateRoom.body.id}/invites`)
       .set('Authorization', `Bearer ${hostToken}`).send({ maxUses: 5 }).expect(201);
+
+    await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/invites`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(200)
+      .expect(({ body }) => expect(body).toHaveLength(2));
     await request(server).delete(`/api/v1/rooms/${privateRoom.body.id}/invites/${revocable.body.id}`)
       .set('Authorization', `Bearer ${hostToken}`).expect(200);
     await request(server).post('/api/v1/rooms/invites/accept')
