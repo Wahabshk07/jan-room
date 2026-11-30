@@ -57,7 +57,24 @@ export default function RoomMusicPage() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load music."); }
   }, [accessToken, query, request, roomId]);
 
-  useEffect(() => { if (!loading) void load(); }, [loading, load]);
+  useEffect(() => {
+    if (loading || !accessToken) return;
+    let active = true;
+
+    void Promise.all([
+      request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
+      request<QueueItem[]>(`rooms/${roomId}/queue`),
+    ]).then(([library, items]) => {
+      if (!active) return;
+      setTracks(library);
+      setQueue(items);
+      setError("");
+    }).catch((e: unknown) => {
+      if (active) setError(e instanceof Error ? e.message : "Could not load music.");
+    });
+
+    return () => { active = false; };
+  }, [accessToken, loading, query, request, roomId]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
