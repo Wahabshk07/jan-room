@@ -29,7 +29,6 @@ export default function RoomMusicPage() {
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const { onlineCount, playing, error: liveError, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading);
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -59,7 +58,6 @@ export default function RoomMusicPage() {
   }, [accessToken, query, request, roomId]);
 
   useEffect(() => { if (!loading) void load(); }, [loading, load]);
-  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,18 +102,6 @@ export default function RoomMusicPage() {
     } finally { setBusy(false); }
   }
 
-  async function loadAudio(trackId: string) {
-    const response = await fetch(`${API}/api/v1/rooms/${roomId}/music/tracks/${trackId}/audio`, {
-      headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store",
-    });
-    if (!response.ok) throw new Error("This track is not directly playable by this browser.");
-    const blob = await response.blob();
-    const nextUrl = URL.createObjectURL(blob);
-    setAudioUrl(current => { if (current) URL.revokeObjectURL(current); return nextUrl; });
-    const element = new Audio(nextUrl);
-    setAudio(element);
-    await element.play();
-  }
 
   return <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12">
     <SiteHeader />
