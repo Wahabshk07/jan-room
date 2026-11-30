@@ -3,7 +3,6 @@ import {
   UploadedFile, UseGuards, UseInterceptors, BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import type { Response, Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { MusicService } from './music.service';
@@ -19,13 +18,18 @@ type UploadedAudioFile = { buffer: Buffer; size: number };
 export class MusicController {
   constructor(private readonly music: MusicService) {}
 
+  @Get('music/providers')
+  providers() {
+    return this.music.availableProviders();
+  }
+
   @Get('music/tracks')
   search(@Query() query: MusicSearchDto, @Req() req: AuthRequest) {
     return this.music.search(query, req.user.userId);
   }
 
   @Post('music/uploads')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
   upload(
     @UploadedFile() file: UploadedAudioFile,
     @Body('title') title: string,
@@ -42,6 +46,16 @@ export class MusicController {
   @Get('music/tracks/:trackId/audio')
   async stream(@Param('trackId', ParseUUIDPipe) trackId: string, @Req() req: AuthRequest, @Res() res: Response) {
     const audio = await this.music.streamTrack(trackId, req.user.userId);
+    res.setHeader('Content-Type', audio.mimeType);
+    if (audio.size !== undefined) res.setHeader('Content-Length', audio.size);
+    res.setHeader('Cache-Control', 'private, no-store');
+    audio.stream.on('error', () => { if (!res.headersSent) res.status(404); res.end(); });
+    audio.stream.pipe(res);
+  }
+
+  @Get('rooms/:roomId/music/tracks/:trackId/audio')
+  async streamRoomTrack(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('trackId', ParseUUIDPipe) trackId: string, @Req() req: AuthRequest, @Res() res: Response) {
+    const audio = await this.music.streamTrack(trackId, req.user.userId, roomId);
     res.setHeader('Content-Type', audio.mimeType);
     if (audio.size !== undefined) res.setHeader('Content-Length', audio.size);
     res.setHeader('Cache-Control', 'private, no-store');
