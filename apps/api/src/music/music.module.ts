@@ -7,6 +7,7 @@ import { MusicStorageService } from './music-storage.service';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { RoyaltyFreeAdapter } from './royalty-free.adapter';
 import { UploadAdapter } from './upload.adapter';
+import { MusicGateway } from './music.gateway';
 
 @Module({
   imports: [JwtModule.registerAsync({
@@ -15,10 +16,12 @@ import { UploadAdapter } from './upload.adapter';
   })],
   controllers: [MusicController],
   providers: [
-    MusicService, MusicStorageService, MusicProviderRegistry,
-    RoyaltyFreeAdapter, UploadAdapter,
-    { provide: 'MUSIC_PROVIDER_ADAPTERS', useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter) => [royalty, upload], inject: [RoyaltyFreeAdapter, UploadAdapter] },
-    { provide: MusicProviderRegistry, useFactory: (adapters: any[]) => new MusicProviderRegistry(adapters), inject: ['MUSIC_PROVIDER_ADAPTERS'] },
+    MusicService, MusicStorageService, MusicGateway, RoyaltyFreeAdapter, UploadAdapter,
+    {
+      provide: MusicProviderRegistry,
+      useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter) => new MusicProviderRegistry([royalty, upload]),
+      inject: [RoyaltyFreeAdapter, UploadAdapter],
+    },
   ],
   exports: [MusicService, MusicProviderRegistry],
 })
