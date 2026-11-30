@@ -34,8 +34,12 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  handleDisconnect(_client: AuthenticatedSocket) {
-    // Socket.IO removes room membership automatically; presence is derived from room sockets.
+  async handleDisconnect(client: AuthenticatedSocket) {
+    for (const room of client.rooms) {
+      if (!room.startsWith('room:')) continue;
+      const sockets = await this.server.in(room).fetchSockets();
+      this.server.to(room).emit('room:presence', { roomId: room.slice(5), onlineCount: sockets.length });
+    }
   }
 
   @SubscribeMessage('room:join')
