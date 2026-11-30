@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Copy, LockKeyhole, Radio } from "lucide-react";
+import { ArrowLeft, Copy, LockKeyhole, Radio, Users } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { Room, roomsRequest } from "@/lib/rooms-api";
@@ -15,7 +15,7 @@ type InviteRecord = { id:string; expiresAt:string; maxUses:number|null; useCount
 export default function RoomDetailsPage() {
   const { roomId } = useParams<{roomId:string}>();
   const router = useRouter();
-  const { accessToken, user, loading } = useAuth();
+  const { accessToken, loading } = useAuth();
   const [room,setRoom]=useState<Room|null>(null);
   const [members,setMembers]=useState<Member[]>([]);
   const [invites,setInvites]=useState<InviteRecord[]>([]);
@@ -63,7 +63,7 @@ export default function RoomDetailsPage() {
       setError("");
     }catch(e){setError(e instanceof Error?e.message:"Could not load room.");}
   },[roomId,accessToken]);
-  useEffect(()=>{if(!loading)void load();},[loading,load]);
+  useEffect(()=>{if(!loading)void Promise.resolve().then(load);},[loading,load]);
 
   async function updateRoom(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
