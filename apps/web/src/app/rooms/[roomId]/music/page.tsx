@@ -9,7 +9,7 @@ import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
 
 type Track = {
-  id: string; provider: "ROYALTY_FREE" | "UPLOAD" | "YOUTUBE" | "SPOTIFY";
+  id: string; provider: string;
   title: string; artist: string | null; durationMs: number;
   licenseName?: string | null; attribution?: string | null;
 };
