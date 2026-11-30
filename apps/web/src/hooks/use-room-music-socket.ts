@@ -13,7 +13,7 @@ type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string }
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: QueueItem[]) => void) {
+export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: RoomMusicQueueItem[]) => void) {
   const socketRef = useRef<Socket | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -100,7 +100,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
     socket.on("queue:state", publishQueue);
-    socket.on("playback:state", (state: PlaybackState) => { void sync(state); });
+    socket.on("playback:state", (state: RoomPlaybackState) => { void sync(state); });
     socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
     return () => {
       socket.disconnect();
