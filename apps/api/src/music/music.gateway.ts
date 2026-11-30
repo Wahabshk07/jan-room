@@ -4,7 +4,8 @@ import {
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
-import { isUUID } from 'class-validator';
+import { isUUID, validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 
@@ -69,7 +70,10 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
     if (!userId || !body || !isUUID(body.roomId) || !body.command) return { success: false, error: 'INVALID_COMMAND' };
     try {
-      const snapshot = await this.music.commandPlayback(body.roomId, userId, body.command);
+      const command = plainToInstance(PlaybackCommandDto, body.command);
+      const validationErrors = await validate(command);
+      if (validationErrors.length) return { success: false, error: 'INVALID_COMMAND' };
+      const snapshot = await this.music.commandPlayback(body.roomId, userId, command);
       this.server.to(`room:${body.roomId}`).emit('playback:state', snapshot);
       return { success: true, data: snapshot };
     } catch (error) {
