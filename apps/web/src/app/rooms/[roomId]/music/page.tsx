@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
+import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
 
 type Track = {
   id: string; provider: "ROYALTY_FREE" | "UPLOAD" | "YOUTUBE" | "SPOTIFY";
@@ -29,8 +30,7 @@ export default function RoomMusicPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const { onlineCount, playing, error: liveError, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading);
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     if (!accessToken) throw new Error("Please sign in to use the room music library.");
@@ -60,7 +60,6 @@ export default function RoomMusicPage() {
 
   useEffect(() => { if (!loading) void load(); }, [loading, load]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
-  useEffect(() => () => { audio?.pause(); }, [audio]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,6 +84,7 @@ export default function RoomMusicPage() {
     setBusy(true);
     try {
       await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      notifyQueueChanged();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
     finally { setBusy(false); }
@@ -100,14 +100,8 @@ export default function RoomMusicPage() {
   async function playback(action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) {
     setBusy(true);
     try {
-      const snapshot = await request<{ trackId: string | null; status: string }>(`rooms/${roomId}/playback`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...(trackId ? { trackId } : {}) }),
-      });
-      if (snapshot.trackId) await loadAudio(snapshot.trackId);
-      setPlaying(snapshot.status === "PLAYING");
-    } catch (e) { setError(e instanceof Error ? e.message : "Playback command failed."); }
-    finally { setBusy(false); }
+      await sendPlayback(action, trackId);
+    } finally { setBusy(false); }
   }
 
   async function loadAudio(trackId: string) {
@@ -131,7 +125,8 @@ export default function RoomMusicPage() {
         <div><p className="text-xs font-semibold tracking-[.18em] text-[#fe6603]">THE SOUNDTRACK</p><h1 className="mt-2 text-4xl font-semibold tracking-tight">Room music</h1><p className="mt-2 text-sm text-zinc-500">Find a track, add it to the queue, and listen together.</p></div>
         <span className="rounded-full border border-white/10 px-3 py-2 text-xs text-zinc-400"><Disc3 className="mr-2 inline" size={14}/>{queue.length} queued</span>
       </div>
-      {error && <p role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
+      {(error || liveError) && <p role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error || liveError}</p>}
+      <p className="mt-3 text-xs text-zinc-500">{onlineCount} listening now</p>
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
         <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
           <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Search size={16} className="text-orange-300"/> Music library</h2><span className="text-[10px] tracking-widest text-zinc-500">ROYALTY-FREE + YOUR UPLOADS</span></div>
