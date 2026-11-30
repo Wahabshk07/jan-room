@@ -13,6 +13,7 @@ describe('Rooms HTTP integration', () => {
   let hostToken: string;
   let memberToken: string;
   let secondMemberToken: string;
+  let thirdMemberToken: string;
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false });
@@ -34,6 +35,7 @@ describe('Rooms HTTP integration', () => {
     hostToken = await register('Room Host');
     memberToken = await register('Room Member');
     secondMemberToken = await register('Second Room Member');
+    thirdMemberToken = await register('Third Room Member');
   });
 
   afterAll(async () => app.close());
@@ -57,7 +59,7 @@ describe('Rooms HTTP integration', () => {
       .set('Authorization', `Bearer ${secondMemberToken}`).expect(201);
 
     await request(server).post(`/api/v1/rooms/${roomId}/join`)
-      .set('Authorization', `Bearer ${memberToken}`).expect(409);
+      .set('Authorization', `Bearer ${thirdMemberToken}`).expect(409);
 
     await request(server).get(`/api/v1/rooms/${roomId}/members`)
       .set('Authorization', `Bearer ${memberToken}`).expect(200)
