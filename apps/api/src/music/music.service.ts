@@ -118,6 +118,18 @@ export class MusicService {
     });
   }
 
+  private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+        if (!retryable || attempt === 2) throw error;
+      }
+    }
+    throw new Error('Serializable transaction retry limit reached');
+  }
+
   async addQueueItem(roomId: string, userId: string, trackId: string) {
     await this.requireMember(roomId, userId);
     const track = await this.prisma.musicTrack.findFirst({
@@ -127,7 +139,7 @@ export class MusicService {
       ] },
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
-    return this.prisma.$transaction(async tx => {
+    return this.serializable(async tx => {
       const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true } });
       return tx.roomQueueItem.create({
         data: { roomId, trackId, addedById: userId, position: (aggregate._max.position ?? -1) + 1 },
@@ -164,8 +176,12 @@ export class MusicService {
     let positionMs = Math.floor(currentPosition);
     if (dto.action === 'PLAY') {
       if (dto.trackId) {
-        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true, OR: [ { provider: MusicProvider.ROYALTY_FREE }, { provider: MusicProvider.UPLOAD, uploadedById: userId } ] } });
+        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
         if (!track) throw new NotFoundException('Track not found');
+        if (track.provider === MusicProvider.UPLOAD && track.uploadedById !== userId) {
+          const queued = await this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId: track.id } });
+          if (!queued) throw new NotFoundException('Track is not available in this room queue');
+        }
         trackId = track.id;
         positionMs = 0;
       }
