@@ -15,7 +15,8 @@
 - `GET /api/v1/music/providers`
 - `GET /api/v1/music/tracks?q=&limit=`
 - `POST /api/v1/music/uploads` multipart fields: `file`, `title`, optional `artist`, `licenseConfirmed=true`
-- `GET /api/v1/music/tracks/:trackId/audio`
+- `GET /api/v1/music/tracks/:trackId/audio` (owner-only)
+- `GET /api/v1/rooms/:roomId/music/tracks/:trackId/audio` (room members, only while queued or current)
 - `GET /api/v1/rooms/:roomId/queue`
 - `POST /api/v1/rooms/:roomId/queue` body: `{ "trackId": "..." }`
 - `DELETE /api/v1/rooms/:roomId/queue/:itemId`
