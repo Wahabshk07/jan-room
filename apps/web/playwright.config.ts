@@ -19,7 +19,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: "pnpm --filter @jam-room/web start -- --hostname 127.0.0.1",
+      command: "pnpm --filter @jam-room/web exec next start --port 3000 --hostname 127.0.0.1",
       url: baseURL,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
