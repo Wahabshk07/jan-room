@@ -10,6 +10,9 @@ export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
     _context: ExecutionContext,
     _status?: any,
   ): TUser {
+    void _info;
+    void _context;
+    void _status;
     if (err || !user) return null as TUser;
     return user as TUser;
   }
