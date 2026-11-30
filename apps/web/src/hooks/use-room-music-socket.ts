@@ -5,7 +5,7 @@ import { io, Socket } from "socket.io-client";
 
 type PlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
-  positionMs: number; anchorAt: string; playbackRate: number; version: number;
+  positionMs: number; anchorAt: string; playbackRate: number; version: number; serverNow?: number;
 };
 type QueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; durationMs: number } };
 type JoinAck = { success: boolean; data?: { queue: QueueItem[]; playback: PlaybackState } };
@@ -19,6 +19,8 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const audioUrlRef = useRef<string | null>(null);
   const trackRef = useRef<string | null>(null);
   const versionRef = useRef(0);
+  const serverOffsetRef = useRef(0);
+  const playbackRef = useRef<PlaybackState | null>(null);
   const [onlineCount, setOnlineCount] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -27,6 +29,8 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const sync = useCallback(async (state: PlaybackState) => {
     if (state.version < versionRef.current) return;
     versionRef.current = state.version;
+    playbackRef.current = state;
+    if (typeof state.serverNow === 'number') serverOffsetRef.current = state.serverNow - Date.now();
     setPlaying(state.status === "PLAYING");
     if (!state.trackId || state.status === "STOPPED") {
       audioRef.current?.pause();
@@ -35,7 +39,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       return;
     }
     const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
-      ? (Date.now() - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
+      ? (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
     if (trackRef.current !== state.trackId || !audioRef.current) {
       const response = await fetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
         headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
@@ -95,6 +99,20 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       audioUrlRef.current = null;
     };
   }, [accessToken, enabled, onQueue, roomId, sync]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      const state = playbackRef.current;
+      const audio = audioRef.current;
+      if (!state || state.status !== "PLAYING" || !audio) return;
+      const expected = (state.positionMs + (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate) / 1000;
+      const drift = expected - audio.currentTime;
+      if (Number.isFinite(drift) && Math.abs(drift) > 0.4) {
+        audio.currentTime += Math.sign(drift) * Math.min(Math.abs(drift), 0.25);
+      }
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const sendPlayback = useCallback((action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) => {
     return new Promise<boolean>((resolve) => {
