@@ -29,7 +29,7 @@ export default function RoomMusicPage() {
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { onlineCount, playing, error: liveError, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading);
+  const { onlineCount, playing, error: liveError, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     if (!accessToken) throw new Error("Please sign in to use the room music library.");
