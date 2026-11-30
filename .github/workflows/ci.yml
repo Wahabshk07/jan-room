@@ -76,6 +76,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Generate Prisma client
+        run: pnpm --filter @jam-room/api db:generate
+
       - name: Apply database migrations
         run: pnpm --filter @jam-room/api db:deploy
 
