@@ -162,11 +162,10 @@ export class RoomsService {
         const existing = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } } });
         if (existing) return { success: true, joined: false, message: 'Already a member' };
         const capacity = await tx.room.updateMany({
-          where: { id: roomId, members: { none: {} } },
-          data: {},
+          where: { id: roomId, memberCount: { lt: room.capacity } },
+          data: { memberCount: { increment: 1 } },
         });
-        void capacity;
-        if (room._count.members >= room.capacity) throw new ConflictException('Room is full');
+        if (capacity.count !== 1) throw new ConflictException('Room is full');
         await tx.roomMember.create({ data: { roomId, userId } });
         return { success: true, joined: true };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -184,6 +183,7 @@ export class RoomsService {
       if (!member) throw new NotFoundException('Membership not found');
       if (member.role === RoomMemberRole.HOST) throw new ConflictException('The host must transfer ownership or delete the room before leaving');
       await tx.roomMember.delete({ where: { id: member.id } });
+      await tx.room.update({ where: { id: roomId }, data: { memberCount: { decrement: 1 } } });
       return { success: true };
     });
   }
@@ -238,10 +238,13 @@ export class RoomsService {
         }
         const existing = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId: invite.roomId, userId } } });
         if (existing) return { success: true, joined: false, roomId: invite.roomId };
-        const room = await tx.room.findUnique({ where: { id: invite.roomId }, select: { capacity: true, _count: { select: { members: true } } } });
+        const room = await tx.room.findUnique({ where: { id: invite.roomId }, select: { capacity: true } });
         if (!room) throw new NotFoundException('Room not found');
-        if (room._count.members >= room.capacity) throw new ConflictException('Room is full');
-        await tx.roomMember.create({ data: { roomId: invite.roomId, userId } });
+        const capacity = await tx.room.updateMany({
+          where: { id: invite.roomId, memberCount: { lt: room.capacity } },
+          data: { memberCount: { increment: 1 } },
+        });
+        if (capacity.count !== 1) throw new ConflictException('Room is full');
         const claimed = await tx.roomInvite.updateMany({
           where: {
             id: invite.id,
@@ -252,6 +255,7 @@ export class RoomsService {
           data: { useCount: { increment: 1 } },
         });
         if (claimed.count !== 1) throw new ConflictException('Invitation has reached its usage limit');
+        await tx.roomMember.create({ data: { roomId: invite.roomId, userId } });
         return { success: true, joined: true, roomId: invite.roomId };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
