@@ -58,7 +58,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
         this.music.getQueue(body.roomId, userId),
         this.music.getPlayback(body.roomId, userId),
       ]);
-      return { success: true, data: { queue, playback } };
+      return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() } } };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
     }
@@ -76,8 +76,9 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const validationErrors = await validate(command);
       if (validationErrors.length) return { success: false, error: 'INVALID_COMMAND' };
       const snapshot = await this.music.commandPlayback(body.roomId, userId, command);
-      this.server.to(`room:${body.roomId}`).emit('playback:state', snapshot);
-      return { success: true, data: snapshot };
+      const synchronized = { ...snapshot, serverNow: Date.now() };
+      this.server.to(`room:${body.roomId}`).emit('playback:state', synchronized);
+      return { success: true, data: synchronized };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Playback command failed';
       return { success: false, error: message };
