@@ -1,4 +1,4 @@
-import { ArrowUpRight, Headphones, LockKeyhole, Radio, Users, Waves } from 'lucide-react';
+import { ArrowUpRight, Headphones, LockKeyhole, Radio, Users } from 'lucide-react';
 import { SiteHeader } from '@/components/site-header';
 import Link from 'next/link';
 
