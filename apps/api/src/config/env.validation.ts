@@ -10,10 +10,15 @@ const environmentSchema = z.object({
 });
 
 export function validateEnvironment(config: Record<string, unknown>) {
-  const result = environmentSchema.safeParse(config);
+  // ConfigModule's parsed .env values are merged with the real process environment.
+  // Prefer process.env so a local .env file cannot override injected deployment secrets.
+  const source = { ...config, ...process.env };
+  const result = environmentSchema.safeParse(source);
   if (!result.success) {
-    console.error('Invalid API environment:', z.treeifyError(result.error));
-    throw new Error('API environment validation failed');
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`API environment validation failed: ${issues}`);
   }
   return result.data;
 }
