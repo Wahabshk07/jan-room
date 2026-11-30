@@ -61,7 +61,7 @@ export class MusicService {
           provider: MusicProvider.UPLOAD, title: metadata.title.trim(),
           artist: metadata.artist?.trim() || null, durationMs: 0,
           storageKey: key, mimeType: detected.mime, fileSizeBytes: file.size,
-          uploadedById: userId,
+          uploadedById: userId, rightsConfirmedAt: new Date(),
         },
         select: trackSelect,
       });
@@ -96,7 +96,10 @@ export class MusicService {
       if (!track.storageKey) throw new NotFoundException('Audio file not found');
       return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
     }
-    throw new BadRequestException('This provider uses its own playback mechanism');
+    if (track.provider === MusicProvider.ROYALTY_FREE && track.storageKey && track.licenseName && track.licenseUrl) {
+      return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
+    }
+    throw new BadRequestException('This provider uses its own playback mechanism or has no licensed audio asset');
   }
 
   private async requireMember(roomId: string, userId: string) {
