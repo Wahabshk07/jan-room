@@ -40,10 +40,32 @@ export class MusicService {
         { artist: { contains: q, mode: 'insensitive' } },
       ] }] } : {}),
     };
-    return this.prisma.musicTrack.findMany({
+    const local = await this.prisma.musicTrack.findMany({
       where, select: trackSelect, take: dto.limit ?? 20,
       orderBy: [{ title: 'asc' }, { id: 'asc' }],
     });
+    if (!q) return local;
+    const searches = await Promise.allSettled((['YOUTUBE', 'SPOTIFY'] as const).map(async id =>
+      (await this.providers.get(id)?.search(q, 10)) ?? [],
+    ));
+    const external = searches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const imported = await Promise.all(external.map(track => track.provider === 'SPOTIFY'
+      ? {
+        id: `spotify:${track.providerTrackId}`, provider: track.provider,
+        providerTrackId: track.providerTrackId, title: track.title, artist: track.artist,
+        durationMs: track.durationMs, artworkUrl: track.artworkUrl,
+      }
+      : this.prisma.musicTrack.upsert({
+        where: { provider_providerTrackId: { provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId } },
+        create: {
+          provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId,
+          title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl,
+        },
+        update: { title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl, isAvailable: true },
+        select: trackSelect,
+      ),
+    ));
+    return [...local, ...imported].slice(0, dto.limit ?? 20);
   }
 
   async createUpload(userId: string, file: { buffer: Buffer; size: number }, metadata: {
@@ -136,6 +158,7 @@ export class MusicService {
       where: { id: trackId, isAvailable: true, OR: [
         { provider: MusicProvider.ROYALTY_FREE, storageKey: { not: null }, licenseName: { not: null }, licenseUrl: { not: null } },
         { provider: MusicProvider.UPLOAD, uploadedById: userId },
+        { provider: MusicProvider.YOUTUBE, providerTrackId: { not: null } },
       ] },
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
@@ -178,6 +201,7 @@ export class MusicService {
       if (dto.trackId) {
         const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
         if (!track) throw new NotFoundException('Track not found');
+        if (track.provider === MusicProvider.SPOTIFY) throw new BadRequestException('Spotify playback is controlled in Spotify and cannot be synchronized');
         if (track.provider === MusicProvider.ROYALTY_FREE && (!track.storageKey || !track.licenseName || !track.licenseUrl)) throw new NotFoundException('Track has no verified licensed audio asset');
         if (track.provider === MusicProvider.UPLOAD && track.uploadedById !== userId) {
           const queued = await this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId: track.id } });

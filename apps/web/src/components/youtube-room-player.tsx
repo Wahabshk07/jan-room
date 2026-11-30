@@ -1,0 +1,68 @@
+"use client";
+
+import Script from "next/script";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type Player = {
+  loadVideoById(video: { videoId: string; startSeconds: number }): void;
+  cueVideoById(video: { videoId: string; startSeconds: number }): void;
+  playVideo(): void;
+  pauseVideo(): void;
+  getCurrentTime(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  destroy(): void;
+};
+type YouTubeApi = { Player: new (element: HTMLElement, options: Record<string, unknown>) => Player };
+declare global { interface Window { YT?: YouTubeApi } }
+
+type Props = { videoId: string; status: "PLAYING" | "PAUSED" | "STOPPED"; positionMs: number; anchorAt: string; version: number };
+
+export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, version }: Props) {
+  const container = useRef<HTMLDivElement>(null);
+  const player = useRef<Player | null>(null);
+  const loadedVideo = useRef("");
+  const [ready, setReady] = useState(false);
+  const createPlayer = useCallback(() => {
+    if (!window.YT || !container.current || player.current) return;
+    player.current = new window.YT.Player(container.current, {
+      width: "100%", height: "270", videoId,
+      playerVars: { controls: 1, playsinline: 1, origin: window.location.origin },
+      events: { onReady: () => setReady(true) },
+    });
+  }, [videoId]);
+
+  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
+
+  useEffect(() => {
+    const instance = player.current;
+    if (!ready || !instance) return;
+    const seconds = targetTime();
+    if (loadedVideo.current !== videoId) {
+      loadedVideo.current = videoId;
+      (status === "PLAYING" ? instance.loadVideoById : instance.cueVideoById).call(instance, { videoId, startSeconds: seconds });
+    } else if (status === "PLAYING") {
+      if (Math.abs(instance.getCurrentTime() - seconds) > 1.5) instance.seekTo(seconds, true);
+      instance.playVideo();
+    } else {
+      instance.pauseVideo();
+      if (Math.abs(instance.getCurrentTime() - seconds) > 1.5) instance.seekTo(seconds, true);
+    }
+  }, [ready, status, targetTime, videoId, version]);
+
+  useEffect(() => {
+    if (!ready || status !== "PLAYING") return;
+    const interval = window.setInterval(() => {
+      const instance = player.current;
+      if (instance && Math.abs(instance.getCurrentTime() - targetTime()) > 1.5) instance.seekTo(targetTime(), true);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [ready, status, targetTime]);
+
+  useEffect(() => () => { player.current?.destroy(); player.current = null; }, []);
+
+  return <section className="mt-6 rounded-2xl border border-white/10 bg-white/[.025] p-4">
+    <p className="mb-3 text-xs font-semibold tracking-widest text-zinc-400">YOUTUBE · OFFICIAL PLAYER</p>
+    <div className="aspect-video min-h-[270px] w-full overflow-hidden rounded-xl bg-black" ref={container} />
+    <Script src="https://www.youtube.com/iframe_api" strategy="afterInteractive" onReady={createPlayer} />
+  </section>;
+}

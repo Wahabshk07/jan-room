@@ -35,3 +35,25 @@ describe('MusicService playback authorization', () => {
     expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('MusicService external provider queue access', () => {
+  it('allows embeddable YouTube tracks in a room queue', async () => {
+    const tx = { roomQueueItem: {
+      aggregate: jest.fn().mockResolvedValue({ _max: { position: null } }),
+      create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
+    } };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      musicTrack: { findFirst: jest.fn().mockResolvedValue({ id: 'youtube-track' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never);
+    await service.addQueueItem('room-id', 'member-id', 'youtube-track');
+    expect(prisma.musicTrack.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ OR: expect.arrayContaining([
+        { provider: 'YOUTUBE', providerTrackId: { not: null } },
+      ]) }),
+    }));
+  });
+});

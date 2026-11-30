@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 
-type PlaybackState = {
+export type RoomPlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
   positionMs: number; anchorAt: string; playbackRate: number; version: number; serverNow?: number;
 };
-type QueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; durationMs: number } };
-type JoinAck = { success: boolean; data?: { queue: QueueItem[]; playback: PlaybackState } };
-type CommandAck = { success: boolean; data?: PlaybackState; error?: string };
+export type RoomMusicQueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; providerTrackId: string | null; durationMs: number } };
+type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState } };
+type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -20,22 +20,35 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const trackRef = useRef<string | null>(null);
   const versionRef = useRef(0);
   const serverOffsetRef = useRef(0);
-  const playbackRef = useRef<PlaybackState | null>(null);
+  const playbackRef = useRef<RoomPlaybackState | null>(null);
+  const queueRef = useRef<RoomMusicQueueItem[]>([]);
+  const [playbackState, setPlaybackState] = useState<RoomPlaybackState | null>(null);
+  const publishQueue = useCallback((items: RoomMusicQueueItem[]) => { queueRef.current = items; onQueue(items); }, [onQueue]);
   const [onlineCount, setOnlineCount] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
 
-  const sync = useCallback(async (state: PlaybackState) => {
+  const sync = useCallback(async (state: RoomPlaybackState) => {
     if (state.version < versionRef.current) return;
     versionRef.current = state.version;
     playbackRef.current = state;
+    setPlaybackState(state);
     if (typeof state.serverNow === 'number') serverOffsetRef.current = state.serverNow - Date.now();
     setPlaying(state.status === "PLAYING");
     if (!state.trackId || state.status === "STOPPED") {
       audioRef.current?.pause();
       if (audioRef.current) audioRef.current.currentTime = 0;
       trackRef.current = null;
+      return;
+    }
+    const selected = queueRef.current.find(item => item.track.id === state.trackId)?.track;
+    if (selected?.provider === "YOUTUBE") {
+      audioRef.current?.pause();
+      audioRef.current = null;
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+      trackRef.current = state.trackId;
       return;
     }
     const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
@@ -80,13 +93,13 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
           setError("You do not have access to this room's live session.");
           return;
         }
-        onQueue(ack.data.queue);
+        publishQueue(ack.data.queue);
         void sync(ack.data.playback);
       });
     });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
-    socket.on("queue:state", (items: QueueItem[]) => onQueue(items));
+    socket.on("queue:state", publishQueue);
     socket.on("playback:state", (state: PlaybackState) => { void sync(state); });
     socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
     return () => {
@@ -98,7 +111,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     };
-  }, [accessToken, enabled, onQueue, roomId, sync]);
+  }, [accessToken, enabled, publishQueue, roomId, sync]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -136,5 +149,5 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socketRef.current?.emit("queue:changed", { roomId });
   }, [roomId]);
 
-  return { onlineCount, playing, connected, error, sendPlayback, notifyQueueChanged };
+  return { onlineCount, playing, connected, error, playbackState, sendPlayback, notifyQueueChanged };
 }
