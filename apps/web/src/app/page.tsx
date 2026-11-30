@@ -1,4 +1,6 @@
-import { ArrowUpRight, Headphones, LockKeyhole, Radio, Users, Waves } from 'lucide-react';
+import { ArrowUpRight, Headphones, LockKeyhole, Radio, Users } from 'lucide-react';
+import { SiteHeader } from '@/components/site-header';
+import Link from 'next/link';
 
 const rooms = [
   { name: 'Late night frequencies', host: 'mila.wav', listeners: 18, genre: 'ALT / INDIE', initials: 'LN', art: 'from-orange-500/40 to-rose-950' },
@@ -9,18 +11,14 @@ const rooms = [
 export default function HomePage() {
   return (
     <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-14 sm:px-8 lg:px-12">
-      <header className="flex h-20 items-center justify-between border-b border-white/10">
-        <a href="/" className="flex items-center gap-2.5 font-semibold tracking-tight"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fe6603] text-black"><Waves size={20}/></span><span className="text-lg">jam<span className="text-[#fe6603]">room</span></span></a>
-        <nav className="hidden gap-8 text-sm text-zinc-400 md:flex"><a href="#rooms" className="hover:text-white">Discover rooms</a><a href="#how" className="hover:text-white">How it works</a></nav>
-        <div className="flex items-center gap-4"><a href="#login" className="hidden text-sm text-zinc-300 sm:block">Log in</a><a href="#create" className="rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black hover:bg-orange-100">Get started <ArrowUpRight className="ml-1 inline" size={15}/></a></div>
-      </header>
+      <SiteHeader />
 
       <section className="grid items-center gap-14 py-20 md:grid-cols-[1.08fr_.92fr] md:py-28">
         <div>
           <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-orange-400/20 bg-orange-400/[.07] px-3 py-1.5 text-xs font-medium tracking-wide text-orange-200"><span className="h-1.5 w-1.5 rounded-full bg-[#fe6603]"/> YOUR MUSIC. YOUR PEOPLE. IN SYNC.</div>
           <h1 className="text-5xl font-semibold leading-[1.04] tracking-[-.055em] sm:text-6xl lg:text-[76px]">Good music is<br/>better <span className="text-[#fe6603]">together.</span></h1>
           <p className="mt-7 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg">A shared listening room for the tracks, people, and moments worth pressing play on. Wherever everyone is, hear it together.</p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row"><a id="create" href="#rooms" className="rounded-full bg-[#fe6603] px-6 py-3.5 text-center text-sm font-semibold text-black shadow-lg shadow-orange-950/30 hover:bg-orange-400">Create your room <ArrowUpRight className="ml-2 inline" size={16}/></a><a href="#rooms" className="rounded-full border border-white/15 px-6 py-3.5 text-center text-sm font-medium hover:bg-white/5">Explore public rooms</a></div>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row"><Link href="/register" className="rounded-full bg-[#fe6603] px-6 py-3.5 text-center text-sm font-semibold text-black shadow-lg shadow-orange-950/30 hover:bg-orange-400">Create your room <ArrowUpRight className="ml-2 inline" size={16}/></Link><Link href="/rooms" className="rounded-full border border-white/15 px-6 py-3.5 text-center text-sm font-medium hover:bg-white/5">Explore public rooms</Link></div>
           <div className="mt-12 flex flex-wrap items-center gap-5 text-xs text-zinc-500"><span className="flex items-center gap-2"><Users size={15}/> Listen with friends</span><span className="flex items-center gap-2"><Radio size={15}/> Real-time sync</span><span className="flex items-center gap-2"><LockKeyhole size={14}/> Private rooms</span></div>
         </div>
         <div className="relative mx-auto w-full max-w-[510px]">
