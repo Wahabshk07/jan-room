@@ -1,0 +1,88 @@
+import {
+  Body, Controller, Get, Headers, Ip, Post, Req, Res, UseGuards,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AuthService } from './auth.service';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { JwtAuthGuard } from './jwt-auth.guard';
+
+const REFRESH_COOKIE = 'jam_room_refresh';
+
+type AuthRequest = Request & { user: { userId: string; email: string } };
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  private metadata(userAgent?: string, ipAddress?: string) {
+    return { userAgent, ipAddress };
+  }
+
+  private setRefreshCookie(response: Response, token: string, expiresAt: Date) {
+    response.cookie(REFRESH_COOKIE, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+      expires: expiresAt,
+    });
+  }
+
+  @Post('register')
+  async register(
+    @Body() dto: RegisterDto,
+    @Headers('user-agent') userAgent: string,
+    @Ip() ip: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.register(dto, this.metadata(userAgent, ip));
+    this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
+    return { accessToken: result.accessToken, user: result.user };
+  }
+
+  @Post('login')
+  async login(
+    @Body() dto: LoginDto,
+    @Headers('user-agent') userAgent: string,
+    @Ip() ip: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.login(dto, this.metadata(userAgent, ip));
+    this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
+    return { accessToken: result.accessToken, user: result.user };
+  }
+
+  @Post('refresh')
+  async refresh(
+    @Req() request: Request,
+    @Headers('user-agent') userAgent: string,
+    @Ip() ip: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.refresh(
+      request.cookies?.[REFRESH_COOKIE] as string | undefined,
+      this.metadata(userAgent, ip),
+    );
+    this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
+    return { accessToken: result.accessToken, user: result.user };
+  }
+
+  @Post('logout')
+  async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    await this.auth.logout(request.cookies?.[REFRESH_COOKIE] as string | undefined);
+    response.clearCookie(REFRESH_COOKIE, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/api/v1/auth',
+    });
+    return { success: true };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  me(@Req() request: AuthRequest) {
+    return this.auth.getProfile(request.user.userId);
+  }
+}
