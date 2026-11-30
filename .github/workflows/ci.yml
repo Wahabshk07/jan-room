@@ -1,21 +1,109 @@
 name: CI
+
 on:
   push:
-    branches: [main, development, "feature/**"]
+    branches:
+      - main
+      - development
+      - "feature/**"
   pull_request:
-    branches: [main, development]
+    branches:
+      - main
+      - development
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
+    name: Install, test, typecheck, build, and browser E2E
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: jam_admin
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: jam_room
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jam_admin -d jam_room"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      NODE_ENV: test
+      API_PORT: 4000
+      WEB_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_API_URL: http://127.0.0.1:4000
+      DATABASE_URL: postgresql://jam_admin:ci_password@127.0.0.1:5432/jam_room?schema=public
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_ACCESS_SECRET: ci-only-access-secret-should-be-at-least-32-characters-long
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
         with:
           version: 10.24.0
-      - uses: actions/setup-node@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pnpm install --no-frozen-lockfile
-      - run: pnpm test
-      - run: pnpm typecheck
-      - run: pnpm build
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Apply database migrations
+        run: pnpm --filter @jam-room/api db:deploy
+
+      - name: Lint all workspaces
+        run: pnpm lint
+
+      - name: Run API unit and integration tests
+        run: pnpm test
+
+      - name: Typecheck all workspaces
+        run: pnpm typecheck
+
+      - name: Build web and API
+        run: pnpm build
+
+      - name: Install Chromium for browser tests
+        run: pnpm --filter @jam-room/web exec playwright install --with-deps chromium
+
+      - name: Run browser end-to-end tests
+        run: pnpm --filter @jam-room/web test:e2e
+
+      - name: Upload Playwright report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jam-room-playwright-results
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
