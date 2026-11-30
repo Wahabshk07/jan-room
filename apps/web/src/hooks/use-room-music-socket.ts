@@ -7,13 +7,13 @@ type PlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
   positionMs: number; anchorAt: string; playbackRate: number; version: number;
 };
-type QueueItem = { id: string; position: number; track: { id: string; title: string } };
+type QueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; durationMs: number } };
 type JoinAck = { success: boolean; data?: { queue: QueueItem[]; playback: PlaybackState } };
 type CommandAck = { success: boolean; data?: PlaybackState; error?: string };
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
-export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean) {
+export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: QueueItem[]) => void) {
   const socketRef = useRef<Socket | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
@@ -45,6 +45,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         return;
       }
       const blob = await response.blob();
+      if (state.version < versionRef.current) return;
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = URL.createObjectURL(blob);
       audioRef.current = new Audio(audioUrlRef.current);
@@ -65,6 +66,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
 
   useEffect(() => {
     if (!enabled || !accessToken) return;
+    versionRef.current = 0;
     const socket = io(API + "/music", { auth: { token: accessToken }, transports: ["websocket", "polling"] });
     socketRef.current = socket;
     socket.on("connect", () => {
@@ -74,11 +76,13 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
           setError("You do not have access to this room's live session.");
           return;
         }
+        onQueue(ack.data.queue);
         void sync(ack.data.playback);
       });
     });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
+    socket.on("queue:state", (items: QueueItem[]) => onQueue(items));
     socket.on("playback:state", (state: PlaybackState) => { void sync(state); });
     socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
     return () => {
@@ -90,7 +94,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     };
-  }, [accessToken, enabled, roomId, sync]);
+  }, [accessToken, enabled, onQueue, roomId, sync]);
 
   const sendPlayback = useCallback((action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) => {
     return new Promise<boolean>((resolve) => {
