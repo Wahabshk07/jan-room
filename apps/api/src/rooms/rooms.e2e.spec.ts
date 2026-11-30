@@ -41,6 +41,10 @@ describe('Rooms HTTP integration', () => {
   afterAll(async () => app.close());
 
   it('creates, discovers, joins, invites, enforces host permissions and deletes rooms', async () => {
+    await request(server).post('/api/v1/rooms').send({ name: 'Unauthenticated room' }).expect(401);
+    await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`).send({ name: 'x' }).expect(400);
+
     const created = await request(server).post('/api/v1/rooms')
       .set('Authorization', `Bearer ${hostToken}`)
       .send({ name: 'Phase 3 room', visibility: 'PUBLIC', capacity: 3 })
@@ -57,6 +61,10 @@ describe('Rooms HTTP integration', () => {
 
     await request(server).post(`/api/v1/rooms/${roomId}/join`)
       .set('Authorization', `Bearer ${secondMemberToken}`).expect(201);
+
+    await request(server).post(`/api/v1/rooms/${roomId}/join`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(201)
+      .expect(({ body }) => expect(body.joined).toBe(false));
 
     await request(server).post(`/api/v1/rooms/${roomId}/join`)
       .set('Authorization', `Bearer ${thirdMemberToken}`).expect(409);
@@ -76,6 +84,10 @@ describe('Rooms HTTP integration', () => {
       .send({ name: 'Invite only', visibility: 'PRIVATE', capacity: 3 }).expect(201);
     await request(server).get(`/api/v1/rooms/${privateRoom.body.id}`).expect(404);
 
+    await request(server).get('/api/v1/rooms').expect(200).expect(({ body }) => {
+      expect(body.items.some((room: { id: string }) => room.id === privateRoom.body.id)).toBe(false);
+    });
+
     const invite = await request(server).post(`/api/v1/rooms/${privateRoom.body.id}/invites`)
       .set('Authorization', `Bearer ${hostToken}`).send({ maxUses: 1 }).expect(201);
     expect(invite.body.token).toBeTruthy();
@@ -91,6 +103,13 @@ describe('Rooms HTTP integration', () => {
 
     await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/members`)
       .set('Authorization', `Bearer ${memberToken}`).expect(200);
+
+    const revocable = await request(server).post(`/api/v1/rooms/${privateRoom.body.id}/invites`)
+      .set('Authorization', `Bearer ${hostToken}`).send({ maxUses: 5 }).expect(201);
+    await request(server).delete(`/api/v1/rooms/${privateRoom.body.id}/invites/${revocable.body.id}`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(200);
+    await request(server).post('/api/v1/rooms/invites/accept')
+      .set('Authorization', `Bearer ${thirdMemberToken}`).send({ token: revocable.body.token }).expect(404);
 
     await request(server).delete(`/api/v1/rooms/${roomId}`)
       .set('Authorization', `Bearer ${memberToken}`).expect(403);
