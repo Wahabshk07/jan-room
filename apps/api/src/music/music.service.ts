@@ -4,6 +4,7 @@ import {
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MusicStorageService } from './music-storage.service';
+import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 
@@ -19,7 +20,12 @@ export class MusicService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MusicStorageService,
+    private readonly providers: MusicProviderRegistry,
   ) {}
+
+  availableProviders() {
+    return this.providers.list();
+  }
 
   async search(dto: MusicSearchDto, userId: string) {
     const q = dto.q?.trim() ?? '';
@@ -74,11 +80,19 @@ export class MusicService {
     return null;
   }
 
-  async streamTrack(trackId: string, userId: string) {
+  async streamTrack(trackId: string, userId: string, roomId?: string) {
     const track = await this.prisma.musicTrack.findUnique({ where: { id: trackId } });
     if (!track || !track.isAvailable) throw new NotFoundException('Track not found');
     if (track.provider === MusicProvider.UPLOAD) {
-      if (track.uploadedById !== userId) throw new ForbiddenException('You cannot access this upload');
+      if (track.uploadedById !== userId) {
+        if (!roomId) throw new ForbiddenException('You cannot access this upload');
+        await this.requireMember(roomId, userId);
+        const [queued, current] = await Promise.all([
+          this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId } }),
+          this.prisma.roomPlaybackState.findFirst({ where: { roomId, trackId } }),
+        ]);
+        if (!queued && !current) throw new ForbiddenException('This upload is not shared in this room');
+      }
       if (!track.storageKey) throw new NotFoundException('Audio file not found');
       return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
     }
