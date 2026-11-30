@@ -1,4 +1,5 @@
 import { ArrowUpRight, Headphones, LockKeyhole, Radio, Users, Waves } from 'lucide-react';
+import { SiteHeader } from '@/components/site-header';
 
 const rooms = [
   { name: 'Late night frequencies', host: 'mila.wav', listeners: 18, genre: 'ALT / INDIE', initials: 'LN', art: 'from-orange-500/40 to-rose-950' },
@@ -9,11 +10,7 @@ const rooms = [
 export default function HomePage() {
   return (
     <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-14 sm:px-8 lg:px-12">
-      <header className="flex h-20 items-center justify-between border-b border-white/10">
-        <a href="/" className="flex items-center gap-2.5 font-semibold tracking-tight"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#fe6603] text-black"><Waves size={20}/></span><span className="text-lg">jam<span className="text-[#fe6603]">room</span></span></a>
-        <nav className="hidden gap-8 text-sm text-zinc-400 md:flex"><a href="#rooms" className="hover:text-white">Discover rooms</a><a href="#how" className="hover:text-white">How it works</a></nav>
-        <div className="flex items-center gap-4"><a href="/login" className="hidden text-sm text-zinc-300 sm:block">Log in</a><a href="/register" className="rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-black hover:bg-orange-100">Get started <ArrowUpRight className="ml-1 inline" size={15}/></a></div>
-      </header>
+      <SiteHeader />
 
       <section className="grid items-center gap-14 py-20 md:grid-cols-[1.08fr_.92fr] md:py-28">
         <div>
