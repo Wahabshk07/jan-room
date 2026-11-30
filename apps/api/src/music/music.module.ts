@@ -7,6 +7,7 @@ import { MusicStorageService } from './music-storage.service';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { RoyaltyFreeAdapter } from './royalty-free.adapter';
 import { UploadAdapter } from './upload.adapter';
+import { SpotifyAdapter, YouTubeAdapter } from './external-music.adapters';
 import { MusicGateway } from './music.gateway';
 
 @Module({
@@ -16,11 +17,11 @@ import { MusicGateway } from './music.gateway';
   })],
   controllers: [MusicController],
   providers: [
-    MusicService, MusicStorageService, MusicGateway, RoyaltyFreeAdapter, UploadAdapter,
+    MusicService, MusicStorageService, MusicGateway, RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter,
     {
       provide: MusicProviderRegistry,
-      useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter) => new MusicProviderRegistry([royalty, upload]),
-      inject: [RoyaltyFreeAdapter, UploadAdapter],
+      useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter, youtube: YouTubeAdapter, spotify: SpotifyAdapter) => new MusicProviderRegistry([royalty, upload, youtube, spotify]),
+      inject: [RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter],
     },
   ],
   exports: [MusicService, MusicProviderRegistry],

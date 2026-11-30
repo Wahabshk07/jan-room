@@ -7,10 +7,11 @@ import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2,
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
+import { YouTubeRoomPlayer } from "@/components/youtube-room-player";
 
 type Track = {
-  id: string; provider: string;
-  title: string; artist: string | null; durationMs: number;
+  id: string; provider: string; providerTrackId: string | null;
+  title: string; artist: string | null; durationMs: number; artworkUrl?: string | null;
   licenseName?: string | null; attribution?: string | null;
 };
 type QueueItem = { id: string; position: number; track: Track };
@@ -29,7 +30,8 @@ export default function RoomMusicPage() {
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { onlineCount, playing, error: liveError, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
+  const { onlineCount, playing, error: liveError, playbackState, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
+  const currentTrack = queue.find(item => item.track.id === playbackState?.trackId)?.track;
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     if (!accessToken) throw new Error("Please sign in to use the room music library.");
@@ -130,12 +132,13 @@ export default function RoomMusicPage() {
       </div>
       {(error || liveError) && <p role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error || liveError}</p>}
       <p className="mt-3 text-xs text-zinc-500">{onlineCount} listening now</p>
+      {currentTrack?.provider === "YOUTUBE" && playbackState && playbackState.status !== "STOPPED" && currentTrack.providerTrackId && <YouTubeRoomPlayer videoId={currentTrack.providerTrackId} status={playbackState.status} positionMs={playbackState.positionMs} anchorAt={playbackState.anchorAt} version={playbackState.version} />}
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
         <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
-          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Search size={16} className="text-orange-300"/> Music library</h2><span className="text-[10px] tracking-widest text-zinc-500">ROYALTY-FREE + YOUR UPLOADS</span></div>
+          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Search size={16} className="text-orange-300"/> Music library</h2><span className="text-[10px] tracking-widest text-zinc-500">YOUTUBE · SPOTIFY · UPLOADS</span></div>
           <div className="relative mt-5"><Search size={15} className="absolute left-3 top-3.5 text-zinc-500"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tracks or artists" className="w-full rounded-xl border border-white/10 bg-black/20 py-3 pl-10 pr-4 text-sm outline-none focus:border-orange-400/50"/></div>
           <div className="mt-4 divide-y divide-white/[.07]">
-            {tracks.map(track=><div key={track.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-400/30 to-rose-950/70"><Music2 size={17}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{track.artist || (track.provider==="UPLOAD"?"Your upload":"Royalty-free catalog")} · {track.provider.replace("_"," ")}</p></div><button disabled={busy} onClick={()=>void add(track.id)} aria-label={`Add ${track.title} to queue`} className="rounded-full border border-white/10 p-2 text-orange-300 hover:bg-white/5 disabled:opacity-40"><Plus size={16}/></button></div>)}
+            {tracks.map(track=><div key={track.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-400/30 to-rose-950/70"><Music2 size={17}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{track.artist || (track.provider==="UPLOAD"?"Your upload":"Royalty-free catalog")} · {track.provider.replace("_"," ")}</p></div>{track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${track.providerTrackId}`} target="_blank" rel="noreferrer" className="rounded-full border border-white/10 px-3 py-2 text-xs text-emerald-300 hover:bg-white/5">Open Spotify</a> : <button disabled={busy} onClick={()=>void add(track.id)} aria-label={`Add ${track.title} to queue`} className="rounded-full border border-white/10 p-2 text-orange-300 hover:bg-white/5 disabled:opacity-40"><Plus size={16}/></button>}</div>)}
             {!tracks.length && <p className="py-8 text-center text-sm text-zinc-500">No tracks found yet. Upload music you have rights to use.</p>}
           </div>
         </section>
@@ -143,7 +146,7 @@ export default function RoomMusicPage() {
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><ListMusic size={16} className="text-orange-300"/> Shared queue</h2>
             <div className="mt-4 divide-y divide-white/[.07]">
-              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div><button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
+              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
               {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
             </div>
             <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>
@@ -161,7 +164,7 @@ export default function RoomMusicPage() {
           </section>
         </div>
       </div>
-      <p className="mt-6 text-xs leading-5 text-zinc-600">External providers such as YouTube and Spotify require their official player integrations and are not enabled by this initial provider release.</p>
+      <p className="mt-6 text-xs leading-5 text-zinc-600">YouTube plays in its official visible player. Spotify opens in Spotify and is not synchronized.</p>
     </section>
   </main>;
 }
