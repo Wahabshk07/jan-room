@@ -35,7 +35,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         return;
       }
       setSession(result.accessToken, result.user);
-      router.replace("/");
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
     } catch {
       setError("Could not connect to Jam Room. Check that the API is running.");
     } finally {
