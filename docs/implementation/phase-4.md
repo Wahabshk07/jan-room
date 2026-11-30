@@ -12,6 +12,7 @@
 
 ## API
 
+- `GET /api/v1/music/providers`
 - `GET /api/v1/music/tracks?q=&limit=`
 - `POST /api/v1/music/uploads` multipart fields: `file`, `title`, optional `artist`, `licenseConfirmed=true`
 - `GET /api/v1/music/tracks/:trackId/audio`
@@ -20,6 +21,10 @@
 - `DELETE /api/v1/rooms/:roomId/queue/:itemId`
 - `GET /api/v1/rooms/:roomId/playback`
 - `POST /api/v1/rooms/:roomId/playback` actions: PLAY, PAUSE, SEEK, STOP, NEXT
+
+## Realtime socket
+
+Connect to `/music` with Socket.IO and pass the short-lived access token in `auth.token`. Join an authorized room with `room:join` and receive the initial queue/playback snapshot. Send `playback:command` with a room ID and validated command; the server enforces host authorization and broadcasts versioned `playback:state` events. Send `queue:changed` after a successful REST queue mutation to broadcast the authoritative queue. `room:presence` reports current connected sockets in the room. The web player ignores stale playback versions, calculates the target position from the server anchor and corrects drift when the difference exceeds 1.5 seconds.
 
 ## Provider policy
 
