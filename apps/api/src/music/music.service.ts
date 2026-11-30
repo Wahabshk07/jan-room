@@ -1,0 +1,187 @@
+import {
+  BadRequestException, ForbiddenException, Injectable, NotFoundException,
+} from '@nestjs/common';
+import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus } from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import { MusicStorageService } from './music-storage.service';
+import { MusicProviderRegistry } from './music-provider.registry';
+import { MusicSearchDto } from './dto/music-search.dto';
+import { PlaybackCommandDto } from './dto/playback-command.dto';
+
+const trackSelect = {
+  id: true, provider: true, providerTrackId: true, title: true, artist: true,
+  album: true, durationMs: true, artworkUrl: true, mimeType: true, fileSizeBytes: true,
+  licenseName: true, licenseUrl: true, attribution: true, uploadedById: true,
+  createdAt: true,
+} satisfies Prisma.MusicTrackSelect;
+
+@Injectable()
+export class MusicService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: MusicStorageService,
+    private readonly providers: MusicProviderRegistry,
+  ) {}
+
+  async search(dto: MusicSearchDto, userId: string) {
+    const q = dto.q?.trim() ?? '';
+    const where: Prisma.MusicTrackWhereInput = {
+      isAvailable: true,
+      OR: [
+        { provider: MusicProvider.ROYALTY_FREE },
+        { provider: MusicProvider.UPLOAD, uploadedById: userId },
+      ],
+      ...(q ? { AND: [{ OR: [
+        { title: { contains: q, mode: 'insensitive' } },
+        { artist: { contains: q, mode: 'insensitive' } },
+      ] }] } : {}),
+    };
+    return this.prisma.musicTrack.findMany({
+      where, select: trackSelect, take: dto.limit ?? 20,
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async createUpload(userId: string, file: Express.Multer.File, metadata: {
+    title: string; artist?: string; licenseConfirmed: boolean;
+  }) {
+    if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
+    if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
+    const detected = this.detectAudio(file.buffer);
+    if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
+    if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
+    const key = await this.storage.save(file.buffer, detected.extension);
+    try {
+      return await this.prisma.musicTrack.create({
+        data: {
+          provider: MusicProvider.UPLOAD, title: metadata.title.trim(),
+          artist: metadata.artist?.trim() || null, durationMs: 0,
+          storageKey: key, mimeType: detected.mime, fileSizeBytes: file.size,
+          uploadedById: userId,
+        },
+        select: trackSelect,
+      });
+    } catch (error) {
+      await this.storage.remove(key);
+      throw error;
+    }
+  }
+
+  private detectAudio(buffer: Buffer): { extension: string; mime: string } | null {
+    if (buffer.length >= 3 && buffer.subarray(0, 3).toString() === 'ID3') return { extension: 'mp3', mime: 'audio/mpeg' };
+    if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return { extension: 'mp3', mime: 'audio/mpeg' };
+    if (buffer.length >= 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
+    if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === 'fLaC') return { extension: 'flac', mime: 'audio/flac' };
+    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp') return { extension: 'm4a', mime: 'audio/mp4' };
+    return null;
+  }
+
+  async streamTrack(trackId: string, userId: string) {
+    const track = await this.prisma.musicTrack.findUnique({ where: { id: trackId } });
+    if (!track || !track.isAvailable) throw new NotFoundException('Track not found');
+    if (track.provider === MusicProvider.UPLOAD) {
+      if (track.uploadedById !== userId) throw new ForbiddenException('You cannot access this upload');
+      if (!track.storageKey) throw new NotFoundException('Audio file not found');
+      return { stream: this.storage.open(track.storageKey), mimeType: track.mimeType ?? 'application/octet-stream', size: track.fileSizeBytes ?? undefined };
+    }
+    throw new BadRequestException('This provider uses its own playback mechanism');
+  }
+
+  private async requireMember(roomId: string, userId: string) {
+    const membership = await this.prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId, userId } }, select: { role: true },
+    });
+    if (!membership) throw new NotFoundException('Room not found');
+    return membership;
+  }
+
+  async getQueue(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    return this.prisma.roomQueueItem.findMany({
+      where: { roomId }, orderBy: { position: 'asc' },
+      include: { track: { select: trackSelect }, addedBy: { select: { id: true, profile: { select: { displayName: true } } } } },
+    });
+  }
+
+  async addQueueItem(roomId: string, userId: string, trackId: string) {
+    await this.requireMember(roomId, userId);
+    const track = await this.prisma.musicTrack.findFirst({
+      where: { id: trackId, isAvailable: true, OR: [
+        { provider: MusicProvider.ROYALTY_FREE },
+        { provider: MusicProvider.UPLOAD, uploadedById: userId },
+      ] },
+    });
+    if (!track) throw new NotFoundException('Track not found or not accessible');
+    return this.prisma.$transaction(async tx => {
+      const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true } });
+      return tx.roomQueueItem.create({
+        data: { roomId, trackId, addedById: userId, position: (aggregate._max.position ?? -1) + 1 },
+        include: { track: { select: trackSelect } },
+      });
+    });
+  }
+
+  async removeQueueItem(roomId: string, itemId: string, userId: string) {
+    const member = await this.requireMember(roomId, userId);
+    const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
+    if (!item) throw new NotFoundException('Queue item not found');
+    if (member.role !== RoomMemberRole.HOST && item.addedById !== userId) throw new ForbiddenException('You can only remove tracks you added');
+    await this.prisma.roomQueueItem.delete({ where: { id: itemId } });
+    return { success: true };
+  }
+
+  async getPlayback(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    return this.prisma.roomPlaybackState.findUnique({ where: { roomId } }) ?? {
+      roomId, trackId: null, status: 'STOPPED' as const, positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 0,
+    };
+  }
+
+  async commandPlayback(roomId: string, userId: string, dto: PlaybackCommandDto) {
+    const member = await this.requireMember(roomId, userId);
+    if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can control playback');
+    const current = await this.prisma.roomPlaybackState.findUnique({ where: { roomId } });
+    const now = new Date();
+    const elapsed = current?.status === PlaybackStatus.PLAYING ? Math.max(0, now.getTime() - current.anchorAt.getTime()) * current.playbackRate : 0;
+    const currentPosition = (current?.positionMs ?? 0) + elapsed;
+    let trackId = current?.trackId ?? null;
+    let status: PlaybackStatus = current?.status ?? PlaybackStatus.STOPPED;
+    let positionMs = Math.floor(currentPosition);
+    if (dto.action === 'PLAY') {
+      if (dto.trackId) {
+        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
+        if (!track) throw new NotFoundException('Track not found');
+        trackId = track.id;
+        positionMs = 0;
+      }
+      if (!trackId) {
+        const first = await this.prisma.roomQueueItem.findFirst({ where: { roomId }, orderBy: { position: 'asc' } });
+        if (!first) throw new BadRequestException('Queue is empty');
+        trackId = first.trackId;
+      }
+      status = PlaybackStatus.PLAYING;
+    } else if (dto.action === 'PAUSE') status = PlaybackStatus.PAUSED;
+    else if (dto.action === 'STOP') { status = PlaybackStatus.STOPPED; positionMs = 0; }
+    else if (dto.action === 'SEEK') {
+      if (dto.positionMs === undefined) throw new BadRequestException('positionMs is required for seek');
+      positionMs = dto.positionMs;
+    } else if (dto.action === 'NEXT') {
+      const items = await this.prisma.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, take: 100 });
+      const index = items.findIndex(item => item.trackId === trackId);
+      const next = items[index + 1];
+      trackId = next?.trackId ?? null;
+      status = next ? PlaybackStatus.PLAYING : PlaybackStatus.STOPPED;
+      positionMs = 0;
+    }
+    return this.prisma.roomPlaybackState.upsert({
+      where: { roomId },
+      create: { roomId, trackId, status, positionMs, anchorAt: now, version: 1 },
+      update: { trackId, status, positionMs, anchorAt: now, version: { increment: 1 } },
+    });
+  }
+
+  async canAccessRoom(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    return true;
+  }
+}
