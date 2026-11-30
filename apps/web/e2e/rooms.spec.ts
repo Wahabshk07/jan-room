@@ -37,3 +37,33 @@ test("private room is created with an invite control for its host", async ({ pag
   await expect(page.getByText("PRIVATE ROOM")).toBeVisible();
   await expect(page.getByRole("button", { name: /Create invite link/ })).toBeVisible();
 });
+
+test("invitee can register and accept a private room invitation", async ({ page, browser }) => {
+  await register(page);
+  await page.goto("/rooms/new");
+  await page.getByPlaceholder("e.g. Late night frequencies").fill("Invitation acceptance room");
+  await page.getByRole("button", { name: /Private/ }).click();
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page).toHaveURL(/\\/rooms\\/[0-9a-f-]+$/);
+  await page.getByRole("button", { name: /Create invite link/ }).click();
+
+  const inviteText = await page.getByText(/Invite copied:/).textContent();
+  const inviteUrl = inviteText?.replace("Invite copied:", "").trim();
+  expect(inviteUrl).toMatch(/^http:\\/\\/127\\.0\\.0\\.1:3000\\/invite\\/[A-Za-z0-9_-]+$/);
+
+  const inviteContext = await browser.newContext();
+  const invitee = await inviteContext.newPage();
+  try {
+    await invitee.goto(`/register?next=${encodeURIComponent(inviteUrl!)}`);
+    await invitee.getByLabel("Display name").fill("Invited Listener");
+    await invitee.getByLabel("Email address").fill(email());
+    await invitee.getByLabel("Password").fill(password);
+    await invitee.getByRole("button", { name: "Create account" }).click();
+    await expect(invitee).toHaveURL(/\\/invite\\/[A-Za-z0-9_-]+$/);
+    await invitee.getByRole("button", { name: "Accept invitation" }).click();
+    await expect(invitee).toHaveURL(/\\/rooms\\/[0-9a-f-]+$/);
+    await expect(invitee.getByRole("heading", { name: "Invitation acceptance room" })).toBeVisible();
+  } finally {
+    await inviteContext.close();
+  }
+});
