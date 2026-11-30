@@ -1,0 +1,169 @@
+"use client";
+
+import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import { useAuth } from "@/components/auth-provider";
+
+type Track = {
+  id: string; provider: "ROYALTY_FREE" | "UPLOAD" | "YOUTUBE" | "SPOTIFY";
+  title: string; artist: string | null; durationMs: number;
+  licenseName?: string | null; attribution?: string | null;
+};
+type QueueItem = { id: string; position: number; track: Track };
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export default function RoomMusicPage() {
+  const { roomId } = useParams<{ roomId: string }>();
+  const { accessToken, loading } = useAuth();
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [title, setTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [licenseConfirmed, setLicenseConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+
+  const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
+    if (!accessToken) throw new Error("Please sign in to use the room music library.");
+    const response = await fetch(`${API}/api/v1/${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${accessToken}`, ...(init.headers ?? {}) },
+      credentials: "include",
+      cache: "no-store",
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body?.message ?? "The request could not be completed.");
+    return body as T;
+  }, [accessToken]);
+
+  const load = useCallback(async () => {
+    if (!accessToken) return;
+    try {
+      const [library, items] = await Promise.all([
+        request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
+        request<QueueItem[]>(`rooms/${roomId}/queue`),
+      ]);
+      setTracks(library);
+      setQueue(items);
+      setError("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load music."); }
+  }, [accessToken, query, request, roomId]);
+
+  useEffect(() => { if (!loading) void load(); }, [loading, load]);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { audio?.pause(); }, [audio]);
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || !title.trim() || !licenseConfirmed) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("title", title);
+      form.set("artist", artist);
+      form.set("licenseConfirmed", "true");
+      await request("music/uploads", { method: "POST", body: form });
+      setFile(null); setTitle(""); setArtist(""); setLicenseConfirmed(false);
+      const input = document.getElementById("audio-upload") as HTMLInputElement | null;
+      if (input) input.value = "";
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function add(trackId: string) {
+    setBusy(true);
+    try {
+      await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(itemId: string) {
+    setBusy(true);
+    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not remove track."); }
+    finally { setBusy(false); }
+  }
+
+  async function playback(action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) {
+    setBusy(true);
+    try {
+      const snapshot = await request<{ trackId: string | null; status: string }>(`rooms/${roomId}/playback`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...(trackId ? { trackId } : {}) }),
+      });
+      if (snapshot.trackId) await loadAudio(snapshot.trackId);
+      setPlaying(snapshot.status === "PLAYING");
+    } catch (e) { setError(e instanceof Error ? e.message : "Playback command failed."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadAudio(trackId: string) {
+    const response = await fetch(`${API}/api/v1/music/tracks/${trackId}/audio`, {
+      headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store",
+    });
+    if (!response.ok) throw new Error("This track is not directly playable by this browser.");
+    const blob = await response.blob();
+    const nextUrl = URL.createObjectURL(blob);
+    setAudioUrl(current => { if (current) URL.revokeObjectURL(current); return nextUrl; });
+    const element = new Audio(nextUrl);
+    setAudio(element);
+    await element.play();
+  }
+
+  return <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12">
+    <SiteHeader />
+    <section className="mx-auto max-w-5xl py-10">
+      <Link href={`/rooms/${roomId}`} className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white"><ArrowLeft size={14}/> Back to room</Link>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+        <div><p className="text-xs font-semibold tracking-[.18em] text-[#fe6603]">THE SOUNDTRACK</p><h1 className="mt-2 text-4xl font-semibold tracking-tight">Room music</h1><p className="mt-2 text-sm text-zinc-500">Find a track, add it to the queue, and listen together.</p></div>
+        <span className="rounded-full border border-white/10 px-3 py-2 text-xs text-zinc-400"><Disc3 className="mr-2 inline" size={14}/>{queue.length} queued</span>
+      </div>
+      {error && <p role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error}</p>}
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+        <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Search size={16} className="text-orange-300"/> Music library</h2><span className="text-[10px] tracking-widest text-zinc-500">ROYALTY-FREE + YOUR UPLOADS</span></div>
+          <div className="relative mt-5"><Search size={15} className="absolute left-3 top-3.5 text-zinc-500"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tracks or artists" className="w-full rounded-xl border border-white/10 bg-black/20 py-3 pl-10 pr-4 text-sm outline-none focus:border-orange-400/50"/></div>
+          <div className="mt-4 divide-y divide-white/[.07]">
+            {tracks.map(track=><div key={track.id} className="flex items-center gap-3 py-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-400/30 to-rose-950/70"><Music2 size={17}/></div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{track.artist || (track.provider==="UPLOAD"?"Your upload":"Royalty-free catalog")} · {track.provider.replace("_"," ")}</p></div><button disabled={busy} onClick={()=>void add(track.id)} aria-label={`Add ${track.title} to queue`} className="rounded-full border border-white/10 p-2 text-orange-300 hover:bg-white/5 disabled:opacity-40"><Plus size={16}/></button></div>)}
+            {!tracks.length && <p className="py-8 text-center text-sm text-zinc-500">No tracks found yet. Upload music you have rights to use.</p>}
+          </div>
+        </section>
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+            <h2 className="flex items-center gap-2 font-semibold"><ListMusic size={16} className="text-orange-300"/> Shared queue</h2>
+            <div className="mt-4 divide-y divide-white/[.07]">
+              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div><button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
+              {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
+            </div>
+            <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>
+          </section>
+          <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+            <h2 className="flex items-center gap-2 font-semibold"><Upload size={16} className="text-orange-300"/> Upload your music</h2>
+            <p className="mt-2 text-xs leading-5 text-zinc-500">MP3, WAV, FLAC or M4A · up to 25 MB. Only you can access your uploaded files in this phase.</p>
+            <form onSubmit={upload} className="mt-4 space-y-3">
+              <input value={title} onChange={e=>setTitle(e.target.value)} required maxLength={200} placeholder="Track title" className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"/>
+              <input value={artist} onChange={e=>setArtist(e.target.value)} maxLength={200} placeholder="Artist (optional)" className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"/>
+              <input id="audio-upload" type="file" accept=".mp3,.wav,.flac,.m4a,audio/*" required onChange={(e:ChangeEvent<HTMLInputElement>)=>setFile(e.target.files?.[0]??null)} className="block w-full text-xs text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:text-white"/>
+              <label className="flex items-start gap-2 text-xs leading-5 text-zinc-400"><input type="checkbox" checked={licenseConfirmed} onChange={e=>setLicenseConfirmed(e.target.checked)} className="mt-1 accent-orange-500"/> I own this audio or have permission to upload and share it in Jam Room.</label>
+              <button disabled={busy||!file||!licenseConfirmed||!title.trim()} className="flex w-full items-center justify-center gap-2 rounded-xl border border-orange-400/30 bg-orange-400/10 px-4 py-3 text-sm font-medium text-orange-200 hover:bg-orange-400/15 disabled:opacity-40"><Upload size={15}/>{busy?"Working…":"Upload audio"}</button>
+            </form>
+          </section>
+        </div>
+      </div>
+      <p className="mt-6 text-xs leading-5 text-zinc-600">External providers such as YouTube and Spotify require their official player integrations and are not enabled by this initial provider release.</p>
+    </section>
+  </main>;
+}
