@@ -12,6 +12,7 @@ describe('Rooms HTTP integration', () => {
   let server: ReturnType<INestApplication['getHttpServer']>;
   let hostToken: string;
   let memberToken: string;
+  let secondMemberToken: string;
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false });
@@ -32,6 +33,7 @@ describe('Rooms HTTP integration', () => {
     };
     hostToken = await register('Room Host');
     memberToken = await register('Room Member');
+    secondMemberToken = await register('Second Room Member');
   });
 
   afterAll(async () => app.close());
@@ -51,9 +53,15 @@ describe('Rooms HTTP integration', () => {
     await request(server).post(`/api/v1/rooms/${roomId}/join`)
       .set('Authorization', `Bearer ${memberToken}`).expect(201);
 
+    await request(server).post(`/api/v1/rooms/${roomId}/join`)
+      .set('Authorization', `Bearer ${secondMemberToken}`).expect(201);
+
+    await request(server).post(`/api/v1/rooms/${roomId}/join`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(409);
+
     await request(server).get(`/api/v1/rooms/${roomId}/members`)
       .set('Authorization', `Bearer ${memberToken}`).expect(200)
-      .expect(({ body }) => expect(body).toHaveLength(2));
+      .expect(({ body }) => expect(body).toHaveLength(3));
 
     await request(server).patch(`/api/v1/rooms/${roomId}`)
       .set('Authorization', `Bearer ${memberToken}`).send({ name: 'Hijacked' }).expect(403);
@@ -72,6 +80,12 @@ describe('Rooms HTTP integration', () => {
 
     await request(server).post('/api/v1/rooms/invites/accept')
       .set('Authorization', `Bearer ${memberToken}`).send({ token: invite.body.token }).expect(201);
+
+    await request(server).post('/api/v1/rooms/invites/accept')
+      .set('Authorization', `Bearer ${secondMemberToken}`).send({ token: invite.body.token }).expect(404);
+
+    await request(server).get(`/api/v1/rooms/${privateRoom.body.id}`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200);
 
     await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/members`)
       .set('Authorization', `Bearer ${memberToken}`).expect(200);
