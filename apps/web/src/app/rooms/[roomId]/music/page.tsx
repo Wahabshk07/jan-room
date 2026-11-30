@@ -111,7 +111,7 @@ export default function RoomMusicPage() {
   }
 
   async function loadAudio(trackId: string) {
-    const response = await fetch(`${API}/api/v1/music/tracks/${trackId}/audio`, {
+    const response = await fetch(`${API}/api/v1/rooms/${roomId}/music/tracks/${trackId}/audio`, {
       headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store",
     });
     if (!response.ok) throw new Error("This track is not directly playable by this browser.");
