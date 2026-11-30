@@ -22,6 +22,19 @@ enum RoomMemberRole {
   MEMBER
 }
 
+enum MusicProvider {
+  ROYALTY_FREE
+  UPLOAD
+  YOUTUBE
+  SPOTIFY
+}
+
+enum PlaybackStatus {
+  PLAYING
+  PAUSED
+  STOPPED
+}
+
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   email        String        @unique @db.VarChar(254)
@@ -33,6 +46,8 @@ model User {
   roomsCreated Room[]        @relation("RoomCreator")
   roomMemberships RoomMember[]
   roomInvitesCreated RoomInvite[] @relation("InviteCreator")
+  musicUploads MusicTrack[] @relation("MusicUploader")
+  queueItemsAdded RoomQueueItem[] @relation("QueueAdder")
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -80,6 +95,8 @@ model Room {
   createdBy   User           @relation("RoomCreator", fields: [createdById], references: [id], onDelete: Cascade)
   members     RoomMember[]
   invites     RoomInvite[]
+  queue       RoomQueueItem[]
+  playback    RoomPlaybackState?
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -119,4 +136,63 @@ model RoomInvite {
   @@index([roomId, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("room_invites")
+}
+
+
+model MusicTrack {
+  id             String        @id @default(uuid()) @db.Uuid
+  provider       MusicProvider
+  providerTrackId String?      @map("provider_track_id") @db.VarChar(512)
+  title          String        @db.VarChar(200)
+  artist         String?       @db.VarChar(200)
+  album          String?       @db.VarChar(200)
+  durationMs     Int           @map("duration_ms")
+  artworkUrl     String?       @map("artwork_url") @db.VarChar(2048)
+  storageKey     String?       @unique @map("storage_key") @db.VarChar(512)
+  mimeType       String?       @map("mime_type") @db.VarChar(100)
+  fileSizeBytes  Int?          @map("file_size_bytes")
+  licenseName    String?       @map("license_name") @db.VarChar(200)
+  licenseUrl     String?       @map("license_url") @db.VarChar(2048)
+  attribution    String?       @db.VarChar(1000)
+  uploadedById   String?       @map("uploaded_by_id") @db.Uuid
+  uploadedBy     User?         @relation("MusicUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  queueItems     RoomQueueItem[]
+  isAvailable    Boolean       @default(true) @map("is_available")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([provider, providerTrackId])
+  @@index([provider, isAvailable, title])
+  @@index([uploadedById, createdAt(sort: Desc)])
+  @@map("music_tracks")
+}
+
+model RoomQueueItem {
+  id          String     @id @default(uuid()) @db.Uuid
+  roomId      String     @map("room_id") @db.Uuid
+  trackId     String     @map("track_id") @db.Uuid
+  addedById   String     @map("added_by_id") @db.Uuid
+  position    Int
+  room        Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  track       MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  addedBy     User       @relation("QueueAdder", fields: [addedById], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([roomId, position])
+  @@index([roomId, position])
+  @@map("room_queue_items")
+}
+
+model RoomPlaybackState {
+  roomId       String         @id @map("room_id") @db.Uuid
+  trackId      String?        @map("track_id") @db.Uuid
+  status       PlaybackStatus @default(STOPPED)
+  positionMs   Int            @default(0) @map("position_ms")
+  anchorAt     DateTime       @default(now()) @map("anchor_at") @db.Timestamptz(3)
+  playbackRate Float          @default(1) @map("playback_rate")
+  version      Int            @default(0)
+  room         Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("room_playback_states")
 }
