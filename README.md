@@ -44,4 +44,4 @@ The API and web app read the root `.env`. Use unique random values for JWT secre
 
 Access tokens are short-lived and held in web application memory. Refresh tokens are opaque, rotated on use, stored hashed in PostgreSQL, and sent only through an HttpOnly cookie.
 
-See `docs/architecture/overview.md`, `docs/architecture/phase-1.md`, and `docs/implementation/phase-2.md`.
+See `docs/architecture/overview.md`, `docs/architecture/phase-1.md`, `docs/implementation/phase-2.md`, and `docs/implementation/phase-3.md`.
