@@ -34,6 +34,7 @@ export class HealthService implements OnModuleDestroy {
 
   async onModuleDestroy() {
     await this.postgres.end();
-    if (this.redis.status !== 'end') await this.redis.quit();
+    if (this.redis.status === 'ready') await this.redis.quit();
+    else this.redis.disconnect();
   }
 }
