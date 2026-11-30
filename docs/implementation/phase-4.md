@@ -1,0 +1,33 @@
+# Phase 4 — Music providers, uploads, queue and playback
+
+## Scope in this first implementation slice
+
+- Provider adapter contract and registry with duplicate-provider protection.
+- Catalog-backed royalty-free provider boundary; only catalog records with explicit license metadata should be published.
+- User-upload adapter and private local storage abstraction, designed to be replaced by S3-compatible storage.
+- Audio upload endpoint with a 25 MB limit, content-signature validation (MP3, WAV, FLAC, M4A), rights confirmation, private per-user access and non-public streaming.
+- Persistent room queue and server-authoritative playback snapshot in PostgreSQL.
+- Host-only playback controls; queue items can be removed by their creator or the host.
+- Versioned playback state with server timestamp anchor for client drift correction.
+
+## API
+
+- `GET /api/v1/music/tracks?q=&limit=`
+- `POST /api/v1/music/uploads` multipart fields: `file`, `title`, optional `artist`, `licenseConfirmed=true`
+- `GET /api/v1/music/tracks/:trackId/audio`
+- `GET /api/v1/rooms/:roomId/queue`
+- `POST /api/v1/rooms/:roomId/queue` body: `{ "trackId": "..." }`
+- `DELETE /api/v1/rooms/:roomId/queue/:itemId`
+- `GET /api/v1/rooms/:roomId/playback`
+- `POST /api/v1/rooms/:roomId/playback` actions: PLAY, PAUSE, SEEK, STOP, NEXT
+
+## Provider policy
+
+The backend never proxies Spotify or YouTube media. External providers must implement their official player/SDK and authorization flow. A provider adapter is registered independently and describes the provider's playback kind. Spotify and YouTube are intentionally not enabled until their account, policy and player requirements are implemented and verified.
+
+## Operational notes
+
+- Local storage is for development/single-node deployments. Production should configure a private S3-compatible storage implementation and private signed delivery.
+- Upload duration is not inferred from the file header in this slice; uploaded tracks are stored with unknown duration (0 ms) until a trusted metadata worker is added.
+- The royalty-free catalog is intentionally empty by default. Add tracks only after recording the applicable license, attribution and synchronized/public playback permissions.
+- Run Prisma migrations before deploying the API.
