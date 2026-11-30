@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UserStatus } from '@prisma/client';
+import { Prisma, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
@@ -54,14 +54,22 @@ export class AuthService {
     if (existing) throw new ConflictException('An account with this email already exists');
 
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        profile: { create: { displayName: dto.displayName.trim() } },
-      },
-      select: { id: true },
-    });
+    let user: { id: string };
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          profile: { create: { displayName: dto.displayName.trim() } },
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('An account with this email already exists');
+      }
+      throw error;
+    }
     return this.issueSession(user.id, metadata);
   }
 
