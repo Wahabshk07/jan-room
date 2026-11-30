@@ -9,6 +9,7 @@ export interface PlaybackSnapshot {
   playbackRate: number;
   version: number;
   updatedAt: string;
+  serverNow?: number;
 }
 
 export interface SocketAck<T> {
