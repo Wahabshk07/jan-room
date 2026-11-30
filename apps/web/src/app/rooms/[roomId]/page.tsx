@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Copy, LockKeyhole, Radio, Users } from "lucide-react";
+import { ArrowLeft, Copy, LockKeyhole, Radio } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { Room, roomsRequest } from "@/lib/rooms-api";
