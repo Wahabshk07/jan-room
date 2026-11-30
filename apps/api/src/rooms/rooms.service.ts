@@ -32,6 +32,20 @@ export class RoomsService {
     return createHash('sha256').update(token).digest('hex');
   }
 
+  private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(work, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        const retryable = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+        if (!retryable || attempt === 2) throw error;
+      }
+    }
+    throw new Error('Serializable transaction retry limit reached');
+  }
+
   private async requireRoomMember(roomId: string, userId: string) {
     const membership = await this.prisma.roomMember.findUnique({
       where: { roomId_userId: { roomId, userId } },
@@ -126,7 +140,7 @@ export class RoomsService {
   async update(roomId: string, userId: string, dto: UpdateRoomDto) {
     await this.requireHost(roomId, userId);
     try {
-      const updated = await this.prisma.$transaction(async (tx) => {
+      const updated = await this.serializable(async (tx) => {
         if (dto.capacity !== undefined) {
           const capacityUpdate = await tx.room.updateMany({
             where: { id: roomId, memberCount: { lte: dto.capacity } },
@@ -142,11 +156,10 @@ export class RoomsService {
             ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
             ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
             ...(dto.visibility !== undefined ? { visibility: dto.visibility } : {}),
-            ...(dto.capacity !== undefined ? {} : {}),
           },
           select: roomSelect,
         });
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      });
       return this.presentRoom(updated);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw new NotFoundException('Room not found');
@@ -162,7 +175,7 @@ export class RoomsService {
 
   async joinPublic(roomId: string, userId: string) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.serializable(async (tx) => {
         const room = await tx.room.findUnique({ where: { id: roomId }, select: { id: true, visibility: true, capacity: true, _count: { select: { members: true } } } });
         if (!room || room.visibility !== RoomVisibility.PUBLIC) throw new NotFoundException('Public room not found');
         const existing = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } } });
@@ -174,7 +187,7 @@ export class RoomsService {
         if (capacity.count !== 1) throw new ConflictException('Room is full');
         await tx.roomMember.create({ data: { roomId, userId } });
         return { success: true, joined: true };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return { success: true, joined: false, message: 'Already a member' };
@@ -234,7 +247,7 @@ export class RoomsService {
   async acceptInvite(token: string, userId: string) {
     const tokenHash = this.hashInvite(token);
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.serializable(async (tx) => {
         const invite = await tx.roomInvite.findUnique({
           where: { tokenHash },
           select: { id: true, roomId: true, expiresAt: true, maxUses: true, useCount: true, revokedAt: true },
@@ -263,7 +276,7 @@ export class RoomsService {
         if (claimed.count !== 1) throw new ConflictException('Invitation has reached its usage limit');
         await tx.roomMember.create({ data: { roomId: invite.roomId, userId } });
         return { success: true, joined: true, roomId: invite.roomId };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         return { success: true, joined: false };
