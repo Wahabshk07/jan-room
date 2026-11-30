@@ -63,7 +63,7 @@ export class MusicService {
         },
         update: { title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl, isAvailable: true },
         select: trackSelect,
-      ),
+      }),
     ));
     return [...local, ...imported].slice(0, dto.limit ?? 20);
   }
