@@ -1,0 +1,118 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, Socket } from "socket.io-client";
+
+type PlaybackState = {
+  roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
+  positionMs: number; anchorAt: string; playbackRate: number; version: number;
+};
+type QueueItem = { id: string; position: number; track: { id: string; title: string } };
+type JoinAck = { success: boolean; data?: { queue: QueueItem[]; playback: PlaybackState } };
+type CommandAck = { success: boolean; data?: PlaybackState; error?: string };
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean) {
+  const socketRef = useRef<Socket | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const trackRef = useRef<string | null>(null);
+  const versionRef = useRef(0);
+  const [onlineCount, setOnlineCount] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState("");
+
+  const sync = useCallback(async (state: PlaybackState) => {
+    if (state.version < versionRef.current) return;
+    versionRef.current = state.version;
+    setPlaying(state.status === "PLAYING");
+    if (!state.trackId || state.status === "STOPPED") {
+      audioRef.current?.pause();
+      if (audioRef.current) audioRef.current.currentTime = 0;
+      trackRef.current = null;
+      return;
+    }
+    const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
+      ? (Date.now() - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
+    if (trackRef.current !== state.trackId || !audioRef.current) {
+      const response = await fetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
+        headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
+      });
+      if (!response.ok) {
+        setError("This track does not have a direct audio asset or requires its provider's official player.");
+        return;
+      }
+      const blob = await response.blob();
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = URL.createObjectURL(blob);
+      audioRef.current = new Audio(audioUrlRef.current);
+      trackRef.current = state.trackId;
+      audioRef.current.onended = () => {
+        socketRef.current?.emit("playback:command", { roomId, command: { action: "NEXT" } });
+      };
+    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (Number.isFinite(position) && Math.abs(audio.currentTime - position) > 1.5) audio.currentTime = position;
+    if (state.status === "PLAYING") {
+      try { await audio.play(); } catch { setError("Browser playback was blocked. Press play to continue."); }
+    } else {
+      audio.pause();
+    }
+  }, [accessToken, roomId]);
+
+  useEffect(() => {
+    if (!enabled || !accessToken) return;
+    const socket = io(API + "/music", { auth: { token: accessToken }, transports: ["websocket", "polling"] });
+    socketRef.current = socket;
+    socket.on("connect", () => {
+      setConnected(true);
+      socket.emit("room:join", { roomId }, (ack: JoinAck) => {
+        if (!ack?.success || !ack.data) {
+          setError("You do not have access to this room's live session.");
+          return;
+        }
+        void sync(ack.data.playback);
+      });
+    });
+    socket.on("disconnect", () => setConnected(false));
+    socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
+    socket.on("playback:state", (state: PlaybackState) => { void sync(state); });
+    socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
+    return () => {
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+      audioRef.current?.pause();
+      audioRef.current = null;
+      trackRef.current = null;
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    };
+  }, [accessToken, enabled, roomId, sync]);
+
+  const sendPlayback = useCallback((action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) => {
+    return new Promise<boolean>((resolve) => {
+      const socket = socketRef.current;
+      if (!socket?.connected) { setError("The live room connection is not ready."); resolve(false); return; }
+      socket.emit("playback:command", { roomId, command: { action, ...(trackId ? { trackId } : {}) } },
+        (ack: CommandAck) => {
+          if (!ack?.success || !ack.data) {
+            setError(ack?.error ?? "Playback command failed.");
+            resolve(false);
+            return;
+          }
+          void sync(ack.data);
+          resolve(true);
+        },
+      );
+    });
+  }, [roomId, sync]);
+
+  const notifyQueueChanged = useCallback(() => {
+    socketRef.current?.emit("queue:changed", { roomId });
+  }, [roomId]);
+
+  return { onlineCount, playing, connected, error, sendPlayback, notifyQueueChanged };
+}
