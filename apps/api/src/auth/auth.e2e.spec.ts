@@ -8,8 +8,8 @@ import request from 'supertest';
 import { AppModule } from '../app.module';
 
 describe('Authentication HTTP flow (integration)', () => {
-  let app: INestApplication;
-  let server: ReturnType<INestApplication['getHttpServer']>;
+  let app: INestApplication | undefined;
+  let server: ReturnType<INestApplication['getHttpServer']> | undefined;
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false });
@@ -37,7 +37,7 @@ describe('Authentication HTTP flow (integration)', () => {
     const password = 'JamRoom-test-password-2026';
     const displayName = 'CI Listener';
 
-    const registration = await request(server)
+    const registration = await request(server!)
       .post('/api/v1/auth/register')
       .send({ email, password, displayName })
       .expect(201);
