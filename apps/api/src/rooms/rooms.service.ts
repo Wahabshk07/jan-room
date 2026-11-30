@@ -285,6 +285,22 @@ export class RoomsService {
     }
   }
 
+  async listInvites(roomId: string, userId: string) {
+    await this.requireHost(roomId, userId);
+    return this.prisma.roomInvite.findMany({
+      where: { roomId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        expiresAt: true,
+        maxUses: true,
+        useCount: true,
+        revokedAt: true,
+        createdAt: true,
+      },
+    });
+  }
+
   async revokeInvite(roomId: string, inviteId: string, userId: string) {
     await this.requireHost(roomId, userId);
     const result = await this.prisma.roomInvite.updateMany({
