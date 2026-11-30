@@ -1,10 +1,10 @@
 import {
   Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Req, Res,
-  UploadedFile, UseGuards, UseInterceptors, UsePipes, ValidationPipe, BadRequestException,
+  UploadedFile, UseGuards, UseInterceptors, BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { Response, Request } from 'express';
+import type { Response, Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { MusicService } from './music.service';
 import { MusicSearchDto } from './dto/music-search.dto';
@@ -12,6 +12,7 @@ import { AddQueueItemDto } from './dto/add-queue-item.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 
 type AuthRequest = Request & { user: { userId: string } };
+type UploadedAudioFile = { buffer: Buffer; size: number };
 
 @Controller()
 @UseGuards(JwtAuthGuard)
@@ -26,7 +27,7 @@ export class MusicController {
   @Post('music/uploads')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } }))
   upload(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: UploadedAudioFile,
     @Body('title') title: string,
     @Body('artist') artist: string,
     @Body('licenseConfirmed') licenseConfirmed: string,
