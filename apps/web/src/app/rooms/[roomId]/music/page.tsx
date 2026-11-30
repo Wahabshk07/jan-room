@@ -90,7 +90,7 @@ export default function RoomMusicPage() {
 
   async function remove(itemId: string) {
     setBusy(true);
-    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); await load(); }
+    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); notifyQueueChanged(); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not remove track."); }
     finally { setBusy(false); }
   }
