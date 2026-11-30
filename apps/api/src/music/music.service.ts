@@ -4,7 +4,6 @@ import {
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MusicStorageService } from './music-storage.service';
-import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 
@@ -20,7 +19,6 @@ export class MusicService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MusicStorageService,
-    private readonly providers: MusicProviderRegistry,
   ) {}
 
   async search(dto: MusicSearchDto, userId: string) {
@@ -42,7 +40,7 @@ export class MusicService {
     });
   }
 
-  async createUpload(userId: string, file: Express.Multer.File, metadata: {
+  async createUpload(userId: string, file: { buffer: Buffer; size: number }, metadata: {
     title: string; artist?: string; licenseConfirmed: boolean;
   }) {
     if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
@@ -149,7 +147,7 @@ export class MusicService {
     let positionMs = Math.floor(currentPosition);
     if (dto.action === 'PLAY') {
       if (dto.trackId) {
-        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
+        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true, OR: [ { provider: MusicProvider.ROYALTY_FREE }, { provider: MusicProvider.UPLOAD, uploadedById: userId } ] } });
         if (!track) throw new NotFoundException('Track not found');
         trackId = track.id;
         positionMs = 0;
