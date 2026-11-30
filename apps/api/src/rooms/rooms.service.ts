@@ -125,22 +125,28 @@ export class RoomsService {
 
   async update(roomId: string, userId: string, dto: UpdateRoomDto) {
     await this.requireHost(roomId, userId);
-    if (dto.capacity !== undefined) {
-      const room = await this.prisma.room.findUnique({ where: { id: roomId }, select: { _count: { select: { members: true } } } });
-      if (!room) throw new NotFoundException('Room not found');
-      if (dto.capacity < room._count.members) throw new ConflictException('Capacity cannot be lower than the current member count');
-    }
     try {
-      const updated = await this.prisma.room.update({
-        where: { id: roomId },
-        data: {
-          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-          ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
-          ...(dto.visibility !== undefined ? { visibility: dto.visibility } : {}),
-          ...(dto.capacity !== undefined ? { capacity: dto.capacity } : {}),
-        },
-        select: roomSelect,
-      });
+      const updated = await this.prisma.$transaction(async (tx) => {
+        if (dto.capacity !== undefined) {
+          const capacityUpdate = await tx.room.updateMany({
+            where: { id: roomId, memberCount: { lte: dto.capacity } },
+            data: { capacity: dto.capacity },
+          });
+          if (capacityUpdate.count !== 1) {
+            throw new ConflictException('Capacity cannot be lower than the current member count');
+          }
+        }
+        return tx.room.update({
+          where: { id: roomId },
+          data: {
+            ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+            ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
+            ...(dto.visibility !== undefined ? { visibility: dto.visibility } : {}),
+            ...(dto.capacity !== undefined ? {} : {}),
+          },
+          select: roomSelect,
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return this.presentRoom(updated);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') throw new NotFoundException('Room not found');
