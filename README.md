@@ -5,8 +5,8 @@ A collaborative listening platform where people join public or private rooms and
 ## Stack
 
 - Web: Next.js App Router, React, TypeScript, Tailwind CSS
-- API: NestJS, REST, Socket.IO transport foundation
-- Data: PostgreSQL, Redis
+- API: NestJS, REST, Socket.IO
+- Data: PostgreSQL, Prisma ORM, Redis
 - Workspace: pnpm + Turborepo
 - Shared contracts: TypeScript package for web and future React Native clients
 
@@ -17,21 +17,31 @@ A collaborative listening platform where people join public or private rooms and
 - Each client plays its own provider-authorized audio stream; the backend does not relay music.
 - Music provider selection requires explicit commercial and synchronized-listening rights.
 
-## Quick start
+## Local development
 
 ```bash
 cp .env.example .env
 docker compose up -d
 pnpm install
+pnpm --filter @jam-room/api db:migrate
 pnpm dev
 ```
 
 - Web: http://localhost:3000
+- API: http://localhost:4000/api/v1
 - API liveness: http://localhost:4000/api/v1/health
 - API readiness: http://localhost:4000/api/v1/health/ready
 
-See docs/architecture/phase-1.md and docs/architecture/overview.md.
+The API and web app read the root `.env`. Use unique random values for JWT secrets outside local development.
 
-## Project status
+## Authentication endpoints
 
-Phase 1 establishes the monorepo, first web experience, API bootstrap, local infrastructure, shared contracts, and CI. Authentication, room CRUD, persistence schema/migrations, music-provider integration, and synchronized playback are subsequent implementation milestones.
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/me` (Bearer access token)
+
+Access tokens are short-lived and held in web application memory. Refresh tokens are opaque, rotated on use, stored hashed in PostgreSQL, and sent only through an HttpOnly cookie.
+
+See `docs/architecture/overview.md`, `docs/architecture/phase-1.md`, and `docs/implementation/phase-2.md`.
