@@ -23,3 +23,14 @@ describe('MusicService audio validation', () => {
     expect(detect(Buffer.from('<script>alert(1)</script>'))).toBeNull();
   });
 });
+
+
+describe('MusicService playback authorization', () => {
+  it('rejects playback commands from non-host members before changing state', async () => {
+    const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
+    const service = new MusicService(prisma as never, {} as never, {} as never);
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY' }))
+      .rejects.toMatchObject({ status: 403 });
+    expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
+  });
+});
