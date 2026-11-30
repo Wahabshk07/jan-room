@@ -7,6 +7,12 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 
+function firstSetCookie(raw: string | string[] | undefined) {
+  const header = Array.isArray(raw) ? raw[0] : raw;
+  if (!header) throw new Error('Expected the response to set a refresh cookie');
+  return header;
+}
+
 describe('Authentication HTTP flow (integration)', () => {
   let app: INestApplication | undefined;
   let server: ReturnType<INestApplication['getHttpServer']> | undefined;
@@ -45,9 +51,9 @@ describe('Authentication HTTP flow (integration)', () => {
     expect(registration.body.accessToken).toEqual(expect.any(String));
     expect(registration.body.user.email).toBe(email);
     expect(registration.body.user.profile.displayName).toBe(displayName);
-    const registrationCookie = registration.headers['set-cookie'] as string[];
-    expect(registrationCookie?.[0]).toContain('HttpOnly');
-    expect(registrationCookie?.[0]).toContain('jam_room_refresh=');
+    const registrationCookie = firstSetCookie(registration.headers['set-cookie']);
+    expect(registrationCookie).toContain('HttpOnly');
+    expect(registrationCookie).toContain('jam_room_refresh=');
     expect(registration.body).not.toHaveProperty('refreshToken');
 
     await request(server)
@@ -75,7 +81,7 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(201);
 
     expect(login.body.accessToken).toEqual(expect.any(String));
-    const loginCookie = (login.headers['set-cookie'] as string[])[0].split(';')[0];
+    const loginCookie = firstSetCookie(login.headers['set-cookie']).split(';')[0];
 
     const refreshed = await request(server)
       .post('/api/v1/auth/refresh')
@@ -83,7 +89,7 @@ describe('Authentication HTTP flow (integration)', () => {
       .expect(201);
 
     expect(refreshed.body.accessToken).toEqual(expect.any(String));
-    const rotatedCookie = (refreshed.headers['set-cookie'] as string[])[0].split(';')[0];
+    const rotatedCookie = firstSetCookie(refreshed.headers['set-cookie']).split(';')[0];
 
     await request(server)
       .post('/api/v1/auth/refresh')
