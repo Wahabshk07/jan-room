@@ -1,0 +1,91 @@
+import {
+  Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateRoomDto } from './dto/create-room.dto';
+import { UpdateRoomDto } from './dto/update-room.dto';
+import { ListRoomsDto } from './dto/list-rooms.dto';
+import { CreateInviteDto } from './dto/create-invite.dto';
+import { RoomsService } from './rooms.service';
+
+type AuthRequest = Request & { user: { userId: string } };
+
+@Controller('rooms')
+export class RoomsController {
+  constructor(private readonly rooms: RoomsService) {}
+
+  @Get()
+  listPublic(@Query() query: ListRoomsDto) {
+    return this.rooms.listPublic(query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('mine')
+  listMine(@Req() request: AuthRequest) {
+    return this.rooms.listMine(request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post()
+  create(@Req() request: AuthRequest, @Body() dto: CreateRoomDto) {
+    return this.rooms.create(request.user.userId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('invites/accept')
+  acceptInvite(@Req() request: AuthRequest, @Body('token') token: string) {
+    return this.rooms.acceptInvite(token, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':roomId/members')
+  members(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
+    return this.rooms.members(roomId, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':roomId/join')
+  join(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
+    return this.rooms.joinPublic(roomId, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':roomId/leave')
+  leave(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
+    return this.rooms.leave(roomId, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':roomId/invites')
+  createInvite(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest, @Body() dto: CreateInviteDto) {
+    return this.rooms.createInvite(roomId, request.user.userId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':roomId/invites/:inviteId')
+  revokeInvite(
+    @Param('roomId', ParseUUIDPipe) roomId: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+    @Req() request: AuthRequest,
+  ) {
+    return this.rooms.revokeInvite(roomId, inviteId, request.user.userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch(':roomId')
+  update(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest, @Body() dto: UpdateRoomDto) {
+    return this.rooms.update(roomId, request.user.userId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':roomId')
+  delete(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
+    return this.rooms.delete(roomId, request.user.userId);
+  }
+
+  @Get(':roomId')
+  getById(@Param('roomId', ParseUUIDPipe) roomId: string, @Headers('authorization') _authorization?: string) {
+    return this.rooms.getById(roomId);
+  }
+}
