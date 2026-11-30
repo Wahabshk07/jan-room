@@ -54,7 +54,8 @@ test("invitee can register and accept a private room invitation", async ({ page,
   const inviteContext = await browser.newContext();
   const invitee = await inviteContext.newPage();
   try {
-    await invitee.goto(`${new URL(inviteUrl!).origin}/register?next=${encodeURIComponent(inviteUrl!)}`);
+    const invitePath = new URL(inviteUrl!).pathname;
+    await invitee.goto(`${new URL(inviteUrl!).origin}/register?next=${encodeURIComponent(invitePath)}`);
     await invitee.getByLabel("Display name").fill("Invited Listener");
     await invitee.getByLabel("Email address").fill(email());
     await invitee.getByLabel("Password").fill(password);
