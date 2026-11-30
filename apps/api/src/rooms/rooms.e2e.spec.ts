@@ -1,0 +1,84 @@
+import 'reflect-metadata';
+import cookieParser from 'cookie-parser';
+import { randomUUID } from 'node:crypto';
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AppModule } from '../app.module';
+
+describe('Rooms HTTP integration', () => {
+  let app: INestApplication;
+  let server: ReturnType<INestApplication['getHttpServer']>;
+  let hostToken: string;
+  let memberToken: string;
+
+  beforeAll(async () => {
+    app = await NestFactory.create(AppModule, { logger: false });
+    app.setGlobalPrefix('api/v1');
+    app.use(cookieParser());
+    app.enableCors({ origin: process.env.WEB_URL ?? 'http://localhost:3000', credentials: true });
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await app.init();
+    server = app.getHttpServer();
+
+    const register = async (label: string) => {
+      const response = await request(server).post('/api/v1/auth/register').send({
+        email: `${label}-${randomUUID()}@example.com`,
+        password: 'JamRoom-test-password-2026',
+        displayName: label,
+      }).expect(201);
+      return response.body.accessToken as string;
+    };
+    hostToken = await register('Room Host');
+    memberToken = await register('Room Member');
+  });
+
+  afterAll(async () => app.close());
+
+  it('creates, discovers, joins, invites, enforces host permissions and deletes rooms', async () => {
+    const created = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ name: 'Phase 3 room', visibility: 'PUBLIC', capacity: 3 })
+      .expect(201);
+    const roomId = created.body.id as string;
+    expect(created.body.memberCount).toBe(1);
+
+    await request(server).get('/api/v1/rooms').expect(200).expect(({ body }) => {
+      expect(body.items.some((room: { id: string }) => room.id === roomId)).toBe(true);
+    });
+
+    await request(server).post(`/api/v1/rooms/${roomId}/join`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(201);
+
+    await request(server).get(`/api/v1/rooms/${roomId}/members`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200)
+      .expect(({ body }) => expect(body).toHaveLength(2));
+
+    await request(server).patch(`/api/v1/rooms/${roomId}`)
+      .set('Authorization', `Bearer ${memberToken}`).send({ name: 'Hijacked' }).expect(403);
+
+    await request(server).post(`/api/v1/rooms/${roomId}/leave`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(409);
+
+    const privateRoom = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ name: 'Invite only', visibility: 'PRIVATE', capacity: 3 }).expect(201);
+    await request(server).get(`/api/v1/rooms/${privateRoom.body.id}`).expect(404);
+
+    const invite = await request(server).post(`/api/v1/rooms/${privateRoom.body.id}/invites`)
+      .set('Authorization', `Bearer ${hostToken}`).send({ maxUses: 1 }).expect(201);
+    expect(invite.body.token).toBeTruthy();
+
+    await request(server).post('/api/v1/rooms/invites/accept')
+      .set('Authorization', `Bearer ${memberToken}`).send({ token: invite.body.token }).expect(201);
+
+    await request(server).get(`/api/v1/rooms/${privateRoom.body.id}/members`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200);
+
+    await request(server).delete(`/api/v1/rooms/${roomId}`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(403);
+    await request(server).delete(`/api/v1/rooms/${roomId}`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(200);
+  });
+});
