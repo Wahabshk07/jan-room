@@ -69,16 +69,6 @@ model AuthSession {
   @@map("auth_sessions")
 }
 
-enum RoomVisibility {
-  PUBLIC
-  PRIVATE
-}
-
-enum RoomMemberRole {
-  HOST
-  MEMBER
-}
-
 model Room {
   id          String         @id @default(uuid()) @db.Uuid
   name        String         @db.VarChar(80)
