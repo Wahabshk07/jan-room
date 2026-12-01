@@ -36,12 +36,15 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  private async publishPresence(roomId: string) {
+    const room = `room:${roomId}`;
+    const sockets = await this.server.in(room).fetchSockets();
+    const userIds = [...new Set(sockets.map(socket => (socket as AuthenticatedSocket).data.userId).filter((id): id is string => Boolean(id)))];
+    this.server.to(room).emit('room:presence', { roomId, onlineCount: userIds.length, userIds });
+  }
+
   async handleDisconnect(client: AuthenticatedSocket) {
-    for (const roomId of client.data.roomIds ?? []) {
-      const room = `room:${roomId}`;
-      const sockets = await this.server.in(room).fetchSockets();
-      this.server.to(room).emit('room:presence', { roomId, onlineCount: sockets.length });
-    }
+    for (const roomId of client.data.roomIds ?? []) await this.publishPresence(roomId);
   }
 
   @SubscribeMessage('room:join')
@@ -57,10 +60,9 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       await client.join(`room:${roomId}`);
       client.data.roomIds ??= new Set<string>();
       client.data.roomIds.add(roomId);
-      const sockets = await this.server.in(`room:${roomId}`).fetchSockets();
-      this.server.to(`room:${roomId}`).emit('room:presence', { roomId, onlineCount: sockets.length });
+      await this.publishPresence(roomId);
       const [queue, playback] = await Promise.all([
-        this.music.getQueue(roomId, userId),
+        this.social.queue(roomId, userId),
         this.music.getPlayback(roomId, userId),
       ]);
       return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() } } };
@@ -104,7 +106,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
-      const queue = await this.music.getQueue(roomId, userId);
+      const queue = await this.social.queue(roomId, userId);
       this.server.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
     } catch {
