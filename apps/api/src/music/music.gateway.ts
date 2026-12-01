@@ -97,7 +97,21 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  @SubscribeMessage('chat:send')\n  async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {\n    const userId = client.data.userId;\n    const roomId = body?.roomId;\n    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };\n    try {\n      const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');\n      this.server.to(`room:${roomId}`).emit('chat:message', message);\n      return { success: true, data: message };\n    } catch (error) {\n      return { success: false, error: error instanceof Error ? error.message : 'MESSAGE_FAILED' };\n    }\n  }\n\n  @SubscribeMessage('queue:changed')
+  @SubscribeMessage('chat:send')
+  async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {
+    const userId = client.data.userId;
+    const roomId = body?.roomId;
+    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
+    try {
+      const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');
+      this.server.to(`room:${roomId}`).emit('chat:message', message);
+      return { success: true, data: message };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'MESSAGE_FAILED' };
+    }
+  }
+
+  @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
