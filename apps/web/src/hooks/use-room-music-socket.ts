@@ -73,7 +73,11 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       audioRef.current = new Audio(audioUrlRef.current);
       trackRef.current = state.trackId;
       audioRef.current.onended = () => {
-        socketRef.current?.emit("playback:command", { roomId, command: { action: "NEXT" } });
+        const latest = playbackRef.current;
+        if (!latest || latest.status !== "PLAYING" || latest.trackId !== trackRef.current) return;
+        socketRef.current?.emit("playback:command", {
+          roomId, command: { action: "NEXT", expectedVersion: latest.version },
+        });
       };
     }
     const audio = audioRef.current;
@@ -139,10 +143,13 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     return new Promise<boolean>((resolve) => {
       const socket = socketRef.current;
       if (!socket?.connected) { setError("The live room connection is not ready."); resolve(false); return; }
-      socket.emit("playback:command", { roomId, command: { action, ...(trackId ? { trackId } : {}) } },
+      socket.emit("playback:command", { roomId, command: { action, expectedVersion: versionRef.current, ...(trackId ? { trackId } : {}) } },
         (ack: CommandAck) => {
           if (!ack?.success || !ack.data) {
-            setError(ack?.error ?? "Playback command failed.");
+            if (ack?.data) void sync(ack.data);
+            setError(ack?.error === "STALE_PLAYBACK_STATE"
+              ? "Playback changed in another client. The latest state has been synchronized."
+              : ack?.error ?? "Playback command failed.");
             resolve(false);
             return;
           }
@@ -152,6 +159,14 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       );
     });
   }, [roomId, sync]);
+
+  const notifyTrackEnded = useCallback(() => {
+    const latest = playbackRef.current;
+    if (!latest || latest.status !== "PLAYING" || !latest.trackId) return;
+    socketRef.current?.emit("playback:command", {
+      roomId, command: { action: "NEXT", expectedVersion: latest.version },
+    });
+  }, [roomId]);
 
   const sendMessage = useCallback((content: string) => new Promise<boolean>(resolve => {
     const socket = socketRef.current;
@@ -163,5 +178,5 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socketRef.current?.emit("queue:changed", { roomId });
   }, [roomId]);
 
-  return { onlineCount, playing, connected, error, playbackState, messages, sendMessage, sendPlayback, notifyQueueChanged };
+  return { onlineCount, playing, connected, error, playbackState, messages, sendMessage, sendPlayback, notifyTrackEnded, notifyQueueChanged };
 }

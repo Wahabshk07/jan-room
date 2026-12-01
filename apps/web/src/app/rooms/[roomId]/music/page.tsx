@@ -36,7 +36,7 @@ export default function RoomMusicPage() {
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { onlineCount, playing, error: liveError, playbackState, messages, sendMessage, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
+  const { onlineCount, playing, error: liveError, playbackState, messages, sendMessage, sendPlayback, notifyTrackEnded, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
   const currentTrack = queue.find(item => item.track.id === playbackState?.trackId)?.track;
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -169,7 +169,7 @@ export default function RoomMusicPage() {
       </div>
       {(error || liveError) && <p role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{error || liveError}</p>}
       <p className="mt-3 text-xs text-zinc-500">{onlineCount} listening now</p>
-      {currentTrack?.provider === "YOUTUBE" && playbackState && playbackState.status !== "STOPPED" && currentTrack.providerTrackId && <YouTubeRoomPlayer videoId={currentTrack.providerTrackId} status={playbackState.status} positionMs={playbackState.positionMs} anchorAt={playbackState.anchorAt} version={playbackState.version} />}
+      {currentTrack?.provider === "YOUTUBE" && playbackState && playbackState.status !== "STOPPED" && currentTrack.providerTrackId && <YouTubeRoomPlayer videoId={currentTrack.providerTrackId} status={playbackState.status} positionMs={playbackState.positionMs} anchorAt={playbackState.anchorAt} version={playbackState.version} serverNow={playbackState.serverNow} onEnded={notifyTrackEnded} />}
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
         <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
           <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><Search size={16} className="text-orange-300"/> Music library</h2><span className="text-[10px] tracking-widest text-zinc-500">YOUTUBE · SPOTIFY · UPLOADS</span></div>

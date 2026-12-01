@@ -12,6 +12,8 @@ type Player = {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 };
+type PlayerStateEvent = { data: number };
+type Props = { videoId: string; status: "PLAYING" | "PAUSED" | "STOPPED"; positionMs: number; anchorAt: string; version: number; serverNow?: number; onEnded: () => void };
 type YouTubeApi = { Player: new (element: HTMLElement, options: Record<string, unknown>) => Player };
 declare global {
   interface Window {
@@ -20,28 +22,31 @@ declare global {
   }
 }
 
-type Props = { videoId: string; status: "PLAYING" | "PAUSED" | "STOPPED"; positionMs: number; anchorAt: string; version: number };
-
 function isYouTubeApiReady() {
   return typeof window !== "undefined" && typeof window.YT?.Player === "function";
 }
 
-export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, version }: Props) {
+export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, version, serverNow, onEnded }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<Player | null>(null);
   const loadedVideo = useRef("");
   const [ready, setReady] = useState(false);
+  const serverOffsetRef = useRef(0);
 
   const createPlayer = useCallback(() => {
     if (!isYouTubeApiReady() || !container.current || player.current) return;
     player.current = new window.YT!.Player(container.current, {
       width: "100%", height: "270", videoId,
       playerVars: { controls: 1, playsinline: 1, origin: window.location.origin },
-      events: { onReady: () => setReady(true) },
+      events: { onReady: () => setReady(true), onStateChange: (event: PlayerStateEvent) => { if (event.data === 0) onEnded(); } },
     });
-  }, [videoId]);
+  }, [onEnded, videoId]);
 
-  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
+  useEffect(() => {
+    serverOffsetRef.current = serverNow === undefined ? 0 : serverNow - Date.now();
+  }, [serverNow]);
+
+  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() + serverOffsetRef.current - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
 
   useEffect(() => {
     if (isYouTubeApiReady()) {

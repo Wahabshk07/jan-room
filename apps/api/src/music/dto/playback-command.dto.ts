@@ -4,6 +4,10 @@ export class PlaybackCommandDto {
   @IsIn(['PLAY', 'PAUSE', 'SEEK', 'STOP', 'NEXT'])
   action!: 'PLAY' | 'PAUSE' | 'SEEK' | 'STOP' | 'NEXT';
 
+  @IsInt()
+  @Min(0)
+  expectedVersion!: number;
+
   @IsOptional()
   @IsUUID()
   trackId?: string;
