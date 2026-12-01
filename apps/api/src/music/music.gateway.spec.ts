@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { MusicGateway } from './music.gateway';
 
 describe('MusicGateway connection authentication', () => {
@@ -31,7 +32,7 @@ describe('MusicGateway connection authentication', () => {
 
 describe('MusicGateway revoked room membership', () => {
   it('evicts an already-connected socket when persisted membership is revoked', async () => {
-    const music = { canAccessRoom: jest.fn().mockRejectedValue(new Error('membership revoked')) };
+    const music = { canAccessRoom: jest.fn().mockRejectedValue(new NotFoundException('Room not found')) };
     const social = {};
     const gateway = new MusicGateway({} as never, music as never, social as never);
     const publishPresence = jest.spyOn(gateway as any, 'publishPresence').mockResolvedValue(undefined);
@@ -57,5 +58,23 @@ describe('MusicGateway revoked room membership', () => {
 
     await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(true);
     expect(client.leave).not.toHaveBeenCalled();
+  });
+});
+
+describe('MusicGateway membership lookup failures', () => {
+  it('denies the event without evicting a member when membership lookup fails unexpectedly', async () => {
+    const music = { canAccessRoom: jest.fn().mockRejectedValue(new Error('database unavailable')) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const publishPresence = jest.spyOn(gateway as any, 'publishPresence').mockResolvedValue(undefined);
+    const client = {
+      data: { roomIds: new Set(['room-id']) },
+      leave: jest.fn().mockResolvedValue(undefined),
+    };
+
+    await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(false);
+
+    expect(client.data.roomIds.has('room-id')).toBe(true);
+    expect(client.leave).not.toHaveBeenCalled();
+    expect(publishPresence).not.toHaveBeenCalled();
   });
 });
