@@ -117,7 +117,8 @@ export default function RoomMusicPage() {
   async function add(trackId: string) {
     setBusy(true);
     try {
-      await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      const added = await request<QueueItem>(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      setQueue(current => [...current.filter(item => item.id !== added.id), added].sort((a, b) => a.position - b.position));
       notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
     finally { setBusy(false); }
@@ -125,7 +126,11 @@ export default function RoomMusicPage() {
 
   async function remove(itemId: string) {
     setBusy(true);
-    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); notifyQueueChanged(); }
+    try {
+      await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" });
+      setQueue(current => current.filter(item => item.id !== itemId));
+      notifyQueueChanged();
+    }
     catch (e) { setError(e instanceof Error ? e.message : "Could not remove track."); }
     finally { setBusy(false); }
   }
@@ -134,6 +139,7 @@ export default function RoomMusicPage() {
     try {
       const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
       setQueue(updated);
+      notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not vote."); }
   }
 
