@@ -75,6 +75,7 @@ export class MusicService {
   }) {
     if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
     if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
+    if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
     const detected = this.detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
     if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
@@ -100,7 +101,7 @@ export class MusicService {
     if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return { extension: 'mp3', mime: 'audio/mpeg' };
     if (buffer.length >= 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
     if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === 'fLaC') return { extension: 'flac', mime: 'audio/flac' };
-    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp') return { extension: 'm4a', mime: 'audio/mp4' };
+    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp' && ['M4A ', 'M4B ', 'M4P '].includes(buffer.subarray(8, 12).toString())) return { extension: 'm4a', mime: 'audio/mp4' };
     return null;
   }
 
