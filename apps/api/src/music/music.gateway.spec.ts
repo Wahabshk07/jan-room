@@ -27,3 +27,35 @@ describe('MusicGateway connection authentication', () => {
     expect((client as any).disconnect).toHaveBeenCalledWith(true);
   });
 });
+
+
+describe('MusicGateway revoked room membership', () => {
+  it('evicts an already-connected socket when persisted membership is revoked', async () => {
+    const music = { canAccessRoom: jest.fn().mockRejectedValue(new Error('membership revoked')) };
+    const social = {};
+    const gateway = new MusicGateway({} as never, music as never, social as never);
+    const publishPresence = jest.spyOn(gateway as any, 'publishPresence').mockResolvedValue(undefined);
+    const client = {
+      data: { roomIds: new Set(['room-id']) },
+      leave: jest.fn().mockResolvedValue(undefined),
+    };
+
+    await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(false);
+
+    expect(client.data.roomIds.has('room-id')).toBe(false);
+    expect(client.leave).toHaveBeenCalledWith('room:room-id');
+    expect(publishPresence).toHaveBeenCalledWith('room-id');
+  });
+
+  it('keeps the socket in the room when persisted membership is valid', async () => {
+    const music = { canAccessRoom: jest.fn().mockResolvedValue(true) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const client = {
+      data: { roomIds: new Set(['room-id']) },
+      leave: jest.fn(),
+    };
+
+    await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(true);
+    expect(client.leave).not.toHaveBeenCalled();
+  });
+});
