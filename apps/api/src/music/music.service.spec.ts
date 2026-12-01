@@ -170,16 +170,16 @@ describe('MusicService playback transitions', () => {
 
 describe('MusicService concurrent playback commands', () => {
   it('allows only one command from the same playback version to commit', async () => {
-    let state: Record<string, unknown> | null = null;
+    const state: { current: Record<string, unknown> | null } = { current: null };
     let tail = Promise.resolve();
     const tx = {
       roomPlaybackState: {
-        findUnique: jest.fn(async () => state ? { ...state } : null),
+        findUnique: jest.fn(async () => state.current ? { ...state.current } : null),
         upsert: jest.fn(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
-          state = state
-            ? { ...state, ...update, version: Number(state.version) + 1 }
+          state.current = state.current
+            ? { ...state.current, ...update, version: Number(state.current.version) + 1 }
             : { ...create };
-          return { ...state };
+          return { ...state.current };
         }),
       },
       roomQueueItem: {
@@ -207,7 +207,7 @@ describe('MusicService concurrent playback commands', () => {
 
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
-    expect(state?.version).toBe(1);
+    expect(state.current?.version).toBe(1);
     expect(tx.roomPlaybackState.upsert).toHaveBeenCalledTimes(1);
   });
 });
