@@ -2,7 +2,8 @@ import path from 'node:path';
 import { loadEnvConfig } from '@next/env';
 import type { NextConfig } from 'next';
 
-// Monorepo: load root .env so NEXT_PUBLIC_* matches the API.
+// Prefer apps/web/.env, then fill gaps from the monorepo root .env.
+loadEnvConfig(__dirname);
 loadEnvConfig(path.join(__dirname, '../..'));
 
 const webHost = (() => {

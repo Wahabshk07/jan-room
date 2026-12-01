@@ -12,7 +12,7 @@ import { SocialModule } from './social/social.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['../../.env', '.env'],
+      envFilePath: ['.env', '../../.env'],
       validate: validateEnvironment,
     }),
     PrismaModule,
