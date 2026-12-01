@@ -74,7 +74,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       trackRef.current = state.trackId;
       audioRef.current.onended = () => {
         const latest = playbackRef.current;
-        if (!latest || latest.status !== "PLAYING") return;
+        if (!latest || latest.status !== "PLAYING" || latest.trackId !== trackRef.current) return;
         socketRef.current?.emit("playback:command", {
           roomId, command: { action: "NEXT", expectedVersion: latest.version },
         });
