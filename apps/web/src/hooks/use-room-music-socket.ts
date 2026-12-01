@@ -20,6 +20,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const audioUrlRef = useRef<string | null>(null);
   const trackRef = useRef<string | null>(null);
   const versionRef = useRef(0);
+  const syncSequenceRef = useRef(0);
   const serverOffsetRef = useRef(0);
   const playbackRef = useRef<RoomPlaybackState | null>(null);
   const queueRef = useRef<RoomMusicQueueItem[]>([]);
@@ -33,6 +34,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
 
   const sync = useCallback(async (state: RoomPlaybackState) => {
     if (state.version < versionRef.current) return;
+    const syncSequence = ++syncSequenceRef.current;
     versionRef.current = state.version;
     playbackRef.current = state;
     setPlaybackState(state);
@@ -59,12 +61,13 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       const response = await fetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
         headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
       });
+      if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
       if (!response.ok) {
         setError("This track does not have a direct audio asset or requires its provider's official player.");
         return;
       }
       const blob = await response.blob();
-      if (state.version < versionRef.current) return;
+      if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = URL.createObjectURL(blob);
       audioRef.current = new Audio(audioUrlRef.current);
@@ -109,6 +112,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     return () => {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
+      syncSequenceRef.current += 1;
       audioRef.current?.pause();
       audioRef.current = null;
       trackRef.current = null;
