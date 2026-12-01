@@ -17,8 +17,8 @@ export class SocialService {
   }
 
   async messages(roomId: string, userId: string, before?: string) {
-    await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
     if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
     const items = await this.prisma.roomMessage.findMany({
       where: { roomId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
@@ -29,8 +29,8 @@ export class SocialService {
   }
 
   async sendMessage(roomId: string, userId: string, content: string) {
-    await this.limiter.consume(`chat:${roomId}:${userId}`, 8, 10_000);
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`chat:${roomId}:${userId}`, 8, 10_000);
     if (typeof content !== 'string') throw new BadRequestException('Message must be text');
     const message = content.trim();
     if (!message || message.length > 1000) throw new BadRequestException('Message must contain 1–1000 characters');
@@ -41,8 +41,8 @@ export class SocialService {
   }
 
   async vote(roomId: string, itemId: string, userId: string, value: number) {
-    await this.limiter.consume(`vote:${roomId}:${userId}`, 30, 60_000);
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`vote:${roomId}:${userId}`, 30, 60_000);
     if (value !== 1 && value !== -1) throw new BadRequestException('Vote must be 1 or -1');
     const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
     if (!item) throw new NotFoundException('Queue item not found');
@@ -55,8 +55,8 @@ export class SocialService {
   }
 
   async queue(roomId: string, userId: string) {
-    await this.limiter.consume(`queue:${roomId}:${userId}`, 60, 60_000);
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`queue:${roomId}:${userId}`, 60, 60_000);
     const [items, totals, mine] = await Promise.all([
       this.prisma.roomQueueItem.findMany({
         where: { roomId },
@@ -67,12 +67,12 @@ export class SocialService {
       }),
       this.prisma.roomQueueVote.groupBy({
         by: ['queueItemId'],
-        where: { queueItem: { roomId } },
+        where: { queueItem: { is: { roomId } } },
         _sum: { value: true },
         _count: { _all: true },
       }),
       this.prisma.roomQueueVote.findMany({
-        where: { userId, queueItem: { roomId } },
+        where: { userId, queueItem: { is: { roomId } } },
         select: { queueItemId: true, value: true },
       }),
     ]);
@@ -95,8 +95,8 @@ export class SocialService {
   }
 
   async moveQueueItem(roomId: string, itemId: string, userId: string, direction: 'UP' | 'DOWN') {
-    await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     const member = await this.requireMember(roomId, userId);
+    await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
     return this.prisma.$transaction(async tx => {
       const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
