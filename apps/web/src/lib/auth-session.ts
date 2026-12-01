@@ -15,7 +15,7 @@ export function getAccessToken() { return accessToken; }
 export function getSessionUser() { return user; }
 export function subscribeSession(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 export function setSession(session: AuthSession) {
   accessToken = session.accessToken;
