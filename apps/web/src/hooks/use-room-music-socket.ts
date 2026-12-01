@@ -8,7 +8,8 @@ export type RoomPlaybackState = {
   positionMs: number; anchorAt: string; playbackRate: number; version: number; serverNow?: number;
 };
 export type RoomMusicQueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; providerTrackId: string | null; durationMs: number } };
-type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState } };
+export type RoomChatMessage = { id: string; roomId: string; userId: string; content: string; createdAt: string; user: { id: string; profile: { displayName: string | null; avatarUrl: string | null } | null } };
+type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState; messages: RoomChatMessage[] } };
 type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -24,7 +25,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const queueRef = useRef<RoomMusicQueueItem[]>([]);
   const [playbackState, setPlaybackState] = useState<RoomPlaybackState | null>(null);
   const publishQueue = useCallback((items: RoomMusicQueueItem[]) => { queueRef.current = items; onQueue(items); }, [onQueue]);
-  const [onlineCount, setOnlineCount] = useState(0);
+  const [onlineCount, setOnlineCount] = useState(0);\n  const [messages, setMessages] = useState<RoomChatMessage[]>([]);
   const [playing, setPlaying] = useState(false);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
@@ -99,7 +100,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
-    socket.on("queue:state", publishQueue);
+    socket.on("queue:state", publishQueue);\n    socket.on("chat:message", (message: RoomChatMessage) => setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message].slice(-100)));
     socket.on("playback:state", (state: RoomPlaybackState) => { void sync(state); });
     socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
     return () => {
@@ -145,9 +146,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     });
   }, [roomId, sync]);
 
-  const notifyQueueChanged = useCallback(() => {
+  const sendMessage = useCallback((content: string) => new Promise<boolean>(resolve => {\n    const socket = socketRef.current;\n    if (!socket?.connected || !content.trim()) { resolve(false); return; }\n    socket.emit("chat:send", { roomId, content }, (ack: { success?: boolean }) => resolve(Boolean(ack?.success)));\n  }), [roomId]);\n\n  const notifyQueueChanged = useCallback(() => {
     socketRef.current?.emit("queue:changed", { roomId });
   }, [roomId]);
 
-  return { onlineCount, playing, connected, error, playbackState, sendPlayback, notifyQueueChanged };
+  return { onlineCount, playing, connected, error, playbackState, messages, sendMessage, sendPlayback, notifyQueueChanged };
 }
