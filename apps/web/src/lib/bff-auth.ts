@@ -30,7 +30,7 @@ function rotateCookie(response: NextResponse, upstream: Response) {
 
 export async function authProxy(request: NextRequest, action: "login" | "register" | "refresh" | "logout") {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (origin !== request.nextUrl.origin) {
     return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
   }
 
@@ -50,7 +50,7 @@ export async function authProxy(request: NextRequest, action: "login" | "registe
       method: "POST", headers, body, cache: "no-store",
     });
     const data = await upstream.json().catch(() => ({ message: "Authentication service unavailable" }));
-    const response = NextResponse.json(data, { status: upstream.status });
+    const response = NextResponse.json(data, { status: upstream.status, headers: { "Cache-Control": "no-store, private" } });
 
     if (upstream.ok && action !== "logout") rotateCookie(response, upstream);
     if (action === "logout" || (action === "refresh" && upstream.status === 401)) clearCookie(response);
