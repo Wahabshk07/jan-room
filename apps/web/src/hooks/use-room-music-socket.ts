@@ -146,7 +146,10 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       socket.emit("playback:command", { roomId, command: { action, expectedVersion: versionRef.current, ...(trackId ? { trackId } : {}) } },
         (ack: CommandAck) => {
           if (!ack?.success || !ack.data) {
-            setError(ack?.error ?? "Playback command failed.");
+            if (ack?.data) void sync(ack.data);
+            setError(ack?.error === "STALE_PLAYBACK_STATE"
+              ? "Playback changed in another client. The latest state has been synchronized."
+              : ack?.error ?? "Playback command failed.");
             resolve(false);
             return;
           }
