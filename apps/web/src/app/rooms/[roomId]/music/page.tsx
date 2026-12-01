@@ -86,15 +86,6 @@ export default function RoomMusicPage() {
   useEffect(() => {
     if (loading || !accessToken) return;
     let active = true;
-    void request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`)
-      .then(items => { if (active) setQueue(items); })
-      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Could not load queue."); });
-    return () => { active = false; };
-  }, [accessToken, loading, request, roomId]);
-
-  useEffect(() => {
-    if (loading || !accessToken) return;
-    let active = true;
     void fetchTracks(debouncedQuery).then(items => {
       if (active) { setTracks(items); setError(""); }
     }).catch((e: unknown) => {
@@ -118,7 +109,7 @@ export default function RoomMusicPage() {
       const input = document.getElementById("audio-upload") as HTMLInputElement | null;
       if (input) input.value = "";
       searchCache.clear();
-      await loadTracks("");
+      await loadTracks(debouncedQuery);
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
@@ -143,7 +134,6 @@ export default function RoomMusicPage() {
     try {
       const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
       setQueue(updated);
-      notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not vote."); }
   }
 
