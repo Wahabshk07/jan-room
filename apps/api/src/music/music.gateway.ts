@@ -106,8 +106,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const synchronized = { ...snapshot, serverNow: Date.now() };
       this.server.to(`room:${roomId}`).emit('playback:state', synchronized);
       return { success: true, data: synchronized };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Playback command failed';
+    } catch {
       return { success: false, error: 'PLAYBACK_COMMAND_FAILED' };
     }
   }
