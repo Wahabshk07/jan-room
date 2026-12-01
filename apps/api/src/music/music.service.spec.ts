@@ -40,7 +40,7 @@ describe('MusicService playback authorization', () => {
 describe('MusicService external provider queue access', () => {
   it('allows embeddable YouTube tracks in a room queue', async () => {
     const tx = { roomQueueItem: {
-      aggregate: jest.fn().mockResolvedValue({ _max: { position: null } }),
+      aggregate: jest.fn().mockResolvedValue({ _max: { position: null }, _count: { _all: 0 } }),
       create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
     } };
     const prisma = {
