@@ -57,3 +57,35 @@ describe('MusicService external provider queue access', () => {
     }));
   });
 });
+
+
+describe('MusicService playback concurrency', () => {
+  it('reads and writes playback state inside a serializable transaction', async () => {
+    const snapshot = { roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', version: 1 };
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn().mockResolvedValue(snapshot),
+      },
+      roomQueueItem: {
+        findMany: jest.fn().mockResolvedValue([
+          { trackId: 'track-a', position: 0, votes: [{ value: 1 }] },
+        ]),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.commandPlayback('room-id', 'host-id', { action: 'PLAY' })).resolves.toEqual(snapshot);
+
+    expect(prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { isolationLevel: 'Serializable' },
+    );
+    expect(tx.roomPlaybackState.findUnique).toHaveBeenCalledWith({ where: { roomId: 'room-id' } });
+    expect(tx.roomPlaybackState.upsert).toHaveBeenCalled();
+  });
+});
