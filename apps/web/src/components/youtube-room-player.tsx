@@ -22,8 +22,6 @@ declare global {
   }
 }
 
-
-
 function isYouTubeApiReady() {
   return typeof window !== "undefined" && typeof window.YT?.Player === "function";
 }
