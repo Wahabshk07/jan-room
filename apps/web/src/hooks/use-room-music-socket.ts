@@ -122,6 +122,8 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         socket.disconnect();
         socket.connect();
         setError("");
+      } catch {
+        setError("Session refresh is temporarily unavailable. The live room will retry when the connection returns.");
       } finally {
         renewingSocket = false;
       }
