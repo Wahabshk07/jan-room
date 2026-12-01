@@ -95,6 +95,7 @@ export class SocialService {
   }
 
   async throttleQueueWrite(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
     await this.limiter.consume(`queue-write:${roomId}:${userId}`, 20, 60_000);
   }
 
