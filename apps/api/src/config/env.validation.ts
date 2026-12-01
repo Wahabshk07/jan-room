@@ -5,6 +5,10 @@ const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_REPLICAS: z.coerce.number().int().min(1).default(1),
   WEB_URL: z.string().url().default('http://localhost:3000'),
+  CORS_ORIGINS: z.string().optional().refine(
+    (value) => !value || value.split(',').every((origin) => z.string().url().safeParse(origin.trim()).success),
+    'CORS_ORIGINS must be a comma-separated list of valid URLs',
+  ),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   MUSIC_STORAGE_DIR: z.string().min(1).default('.data/music'),

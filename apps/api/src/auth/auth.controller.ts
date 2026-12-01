@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { isAllowedOrigin } from '../config/allowed-origins';
 
 const REFRESH_COOKIE = 'jam_room_refresh';
 
@@ -20,9 +21,7 @@ export class AuthController {
   }
 
   private assertTrustedOrigin(request: Request) {
-    const origin = request.headers.origin;
-    const expected = process.env.WEB_URL ?? 'http://localhost:3000';
-    if (origin && origin !== expected) {
+    if (!isAllowedOrigin(request.headers.origin)) {
       throw new BadRequestException('Request origin is not allowed');
     }
   }

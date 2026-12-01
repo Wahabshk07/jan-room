@@ -10,12 +10,13 @@ import { plainToInstance } from 'class-transformer';
 import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
+import { getAllowedOrigins } from '../config/allowed-origins';
 
 type AuthenticatedSocket = Socket & { data: { userId?: string; sessionId?: string; expiresAt?: number; roomIds?: Set<string> } };
 
 @WebSocketGateway({
   namespace: '/music',
-  cors: { origin: process.env.WEB_URL ?? 'http://localhost:3000', credentials: true },
+  cors: { origin: getAllowedOrigins(), credentials: true },
 })
 export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
