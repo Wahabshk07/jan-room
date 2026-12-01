@@ -4,7 +4,7 @@ describe('MusicGateway connection authentication', () => {
   it('disconnects a socket without an access token', async () => {
     const jwt = { verifyAsync: jest.fn() };
     const music = {};
-    const gateway = new MusicGateway(jwt as never, music as never);
+    const gateway = new MusicGateway(jwt as never, music as never, {} as never);
     const client = {
       handshake: { auth: {} },
       disconnect: jest.fn(),
@@ -17,7 +17,7 @@ describe('MusicGateway connection authentication', () => {
 
   it('disconnects a socket when the token is invalid', async () => {
     const jwt = { verifyAsync: jest.fn().mockRejectedValue(new Error('bad token')) };
-    const gateway = new MusicGateway(jwt as never, {} as never);
+    const gateway = new MusicGateway(jwt as never, {} as never, {} as never);
     const client = {
       handshake: { auth: { token: 'invalid' } },
       disconnect: jest.fn(),
