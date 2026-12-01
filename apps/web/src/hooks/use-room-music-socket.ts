@@ -73,7 +73,11 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       audioRef.current = new Audio(audioUrlRef.current);
       trackRef.current = state.trackId;
       audioRef.current.onended = () => {
-        socketRef.current?.emit("playback:command", { roomId, command: { action: "NEXT" } });
+        const latest = playbackRef.current;
+        if (!latest || latest.status !== "PLAYING") return;
+        socketRef.current?.emit("playback:command", {
+          roomId, command: { action: "NEXT", expectedVersion: latest.version },
+        });
       };
     }
     const audio = audioRef.current;
@@ -139,7 +143,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     return new Promise<boolean>((resolve) => {
       const socket = socketRef.current;
       if (!socket?.connected) { setError("The live room connection is not ready."); resolve(false); return; }
-      socket.emit("playback:command", { roomId, command: { action, ...(trackId ? { trackId } : {}) } },
+      socket.emit("playback:command", { roomId, command: { action, expectedVersion: versionRef.current, ...(trackId ? { trackId } : {}) } },
         (ack: CommandAck) => {
           if (!ack?.success || !ack.data) {
             setError(ack?.error ?? "Playback command failed.");
