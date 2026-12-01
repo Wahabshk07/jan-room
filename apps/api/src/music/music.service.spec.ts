@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { MusicService } from './music.service';
 
 describe('MusicService audio validation', () => {
@@ -37,7 +37,7 @@ describe('MusicService playback authorization', () => {
   it('rejects playback commands from non-host members before changing state', async () => {
     const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
     const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
-    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY' }))
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY', expectedVersion: 0 }))
       .rejects.toThrow(ForbiddenException);
     expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
   });
@@ -86,7 +86,7 @@ describe('MusicService playback concurrency', () => {
     };
     const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
 
-    await expect(service.commandPlayback('room-id', 'host-id', { action: 'PLAY' })).resolves.toEqual(snapshot);
+    await expect(service.commandPlayback('room-id', 'host-id', { action: 'PLAY', expectedVersion: 0 })).resolves.toEqual(snapshot);
 
     expect(prisma.$transaction).toHaveBeenCalledWith(
       expect.any(Function),
@@ -94,5 +94,27 @@ describe('MusicService playback concurrency', () => {
     );
     expect(tx.roomPlaybackState.findUnique).toHaveBeenCalledWith({ where: { roomId: 'room-id' } });
     expect(tx.roomPlaybackState.upsert).toHaveBeenCalled();
+  });
+});
+
+
+describe('MusicService playback version guard', () => {
+  it('rejects a command based on a stale playback version without writing', async () => {
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn().mockResolvedValue({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 4 }),
+        upsert: jest.fn(),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.commandPlayback('room-id', 'host-id', {
+      action: 'NEXT', expectedVersion: 3,
+    })).rejects.toThrow(ConflictException);
+    expect(tx.roomPlaybackState.upsert).not.toHaveBeenCalled();
   });
 });
