@@ -118,3 +118,51 @@ describe('MusicService playback version guard', () => {
     expect(tx.roomPlaybackState.upsert).not.toHaveBeenCalled();
   });
 });
+
+
+describe('MusicService playback transitions', () => {
+  it('rejects pausing when no track is actively playing', async () => {
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn().mockResolvedValue({
+          roomId: 'room-id', trackId: null, status: 'STOPPED', positionMs: 0,
+          anchorAt: new Date(), playbackRate: 1, version: 0,
+        }),
+        upsert: jest.fn(),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.commandPlayback('room-id', 'host-id', {
+      action: 'PAUSE', expectedVersion: 0,
+    })).rejects.toThrow('Only an active track can be paused');
+    expect(tx.roomPlaybackState.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects seeking beyond the selected track duration', async () => {
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn().mockResolvedValue({
+          roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0,
+          anchorAt: new Date(), playbackRate: 1, version: 2,
+        }),
+        upsert: jest.fn(),
+      },
+      musicTrack: { findUnique: jest.fn().mockResolvedValue({ durationMs: 90_000 }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.commandPlayback('room-id', 'host-id', {
+      action: 'SEEK', positionMs: 90_001, expectedVersion: 2,
+    })).rejects.toThrow('Seek position exceeds the track duration');
+    expect(tx.roomPlaybackState.upsert).not.toHaveBeenCalled();
+  });
+});
