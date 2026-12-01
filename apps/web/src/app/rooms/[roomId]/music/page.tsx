@@ -52,7 +52,7 @@ export default function RoomMusicPage() {
     try {
       const [library, items] = await Promise.all([
         request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-        request<QueueItem[]>(`rooms/${roomId}/queue`),
+        request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
       ]);
       setTracks(library);
       setQueue(items);
@@ -66,7 +66,7 @@ export default function RoomMusicPage() {
 
     void Promise.all([
       request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-      request<QueueItem[]>(`rooms/${roomId}/queue`),
+      request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
     ]).then(([library, items]) => {
       if (!active) return;
       setTracks(library);
@@ -101,7 +101,7 @@ export default function RoomMusicPage() {
   async function add(trackId: string) {
     setBusy(true);
     try {
-      await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      await request(`rooms/${roomId}/collaborative-queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
       notifyQueueChanged();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
@@ -167,6 +167,20 @@ export default function RoomMusicPage() {
               {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
             </div>
             <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>
+          </section>
+          <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+            <h2 className="flex items-center gap-2 font-semibold"><MessageCircle size={16} className="text-orange-300"/> Room chat</h2>
+            <div aria-live="polite" className="mt-4 max-h-64 space-y-3 overflow-y-auto">
+              {messages.map(message => <div key={message.id} className="rounded-xl bg-black/20 px-3 py-2">
+                <div className="flex items-center justify-between gap-3"><span className="text-xs font-medium text-orange-200">{message.user.profile?.displayName || "Listener"}</span><time className="text-[10px] text-zinc-600">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>
+                <p className="mt-1 break-words text-xs leading-5 text-zinc-300">{message.content}</p>
+              </div>)}
+              {!messages.length && <p className="py-4 text-center text-xs text-zinc-500">Say hello to everyone listening.</p>}
+            </div>
+            <form onSubmit={sendChat} className="mt-4 flex gap-2 border-t border-white/[.08] pt-4">
+              <input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength={1000} placeholder="Write a message…" aria-label="Chat message" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs outline-none focus:border-orange-400/50"/>
+              <button disabled={!chatDraft.trim()} aria-label="Send message" className="rounded-xl bg-orange-400 px-3 text-black disabled:opacity-40"><Send size={15}/></button>
+            </form>
           </section>
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Upload size={16} className="text-orange-300"/> Upload your music</h2>
