@@ -153,6 +153,6 @@ export class SocialService {
       await tx.roomQueueItem.update({ where: { id: target.id }, data: { position: current.position } });
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: target.position } });
       return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' } });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   }
 }
