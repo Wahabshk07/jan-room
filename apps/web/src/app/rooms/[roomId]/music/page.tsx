@@ -3,7 +3,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload, MessageCircle, Send, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload, MessageCircle, Send, ThumbsUp, ThumbsDown } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
@@ -115,9 +115,9 @@ export default function RoomMusicPage() {
     finally { setBusy(false); }
   }
 
-  async function vote(itemId: string) {
+  async function vote(itemId: string, value: 1 | -1) {
     try {
-      const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: 1 }) });
+      const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
       setQueue(updated);
       notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not vote."); }
@@ -163,7 +163,7 @@ export default function RoomMusicPage() {
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><ListMusic size={16} className="text-orange-300"/> Shared queue</h2>
             <div className="mt-4 divide-y divide-white/[.07]">
-              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<button disabled={busy} onClick={()=>void vote(item.id)} className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:text-orange-300" aria-label={`Vote for ${item.track.title}`}><ThumbsUp size={14}/>{item.score ?? 0}</button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
+              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<span className="text-xs tabular-nums text-zinc-400">{item.score ?? 0}</span><button disabled={busy} onClick={()=>void vote(item.id, item.myVote === 1 ? -1 : 1)} className={`rounded-lg p-2 ${item.myVote === 1 ? "text-orange-300" : "text-zinc-500 hover:text-orange-300"}`} aria-label={`Upvote ${item.track.title}`} aria-pressed={item.myVote === 1}><ThumbsUp size={14}/></button><button disabled={busy} onClick={()=>void vote(item.id, item.myVote === -1 ? 1 : -1)} className={`rounded-lg p-2 ${item.myVote === -1 ? "text-red-300" : "text-zinc-500 hover:text-red-300"}`} aria-label={`Downvote ${item.track.title}`} aria-pressed={item.myVote === -1}><ThumbsDown size={14}/></button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
               {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
             </div>
             <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>
