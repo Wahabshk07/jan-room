@@ -71,3 +71,34 @@ describe('SocialService stable message pagination', () => {
       .rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+
+describe('SocialService queue reorder concurrency', () => {
+  it('rechecks host membership and swaps positions in a serializable transaction', async () => {
+    const tx = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      roomQueueItem: {
+        findMany: jest.fn()
+          .mockResolvedValueOnce([{ id: 'a', position: 0 }, { id: 'b', position: 1 }])
+          .mockResolvedValueOnce([{ id: 'b', position: 0 }, { id: 'a', position: 1 }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown, options: unknown) => {
+        expect(options).toEqual({ isolationLevel: 'Serializable' });
+        return work(tx);
+      }),
+    };
+    const service = new SocialService(prisma as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await service.moveQueueItem('room-id', 'b', 'host-id', 'UP');
+
+    expect(tx.roomMember.findUnique).toHaveBeenCalledWith({
+      where: { roomId_userId: { roomId: 'room-id', userId: 'host-id' } },
+      select: { role: true },
+    });
+    expect(tx.roomQueueItem.update).toHaveBeenCalledTimes(3);
+  });
+});
