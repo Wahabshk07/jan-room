@@ -56,6 +56,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
+      await this.social.throttleRoomJoin(roomId, userId);
       await this.music.canAccessRoom(roomId, userId);
       await client.join(`room:${roomId}`);
       client.data.roomIds ??= new Set<string>();
@@ -85,6 +86,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
+      if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      await this.social.throttlePlayback(roomId, userId);
       const command = plainToInstance(PlaybackCommandDto, requestedCommand);
       const validationErrors = await validate(command);
       if (validationErrors.length) return { success: false, error: 'INVALID_COMMAND' };
@@ -104,6 +107,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const roomId = body?.roomId;
     if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
     try {
+      if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
       const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');
       this.server.to(`room:${roomId}`).emit('chat:message', message);
       return { success: true, data: message };
@@ -121,6 +125,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
+      if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
       const queue = await this.social.queue(roomId, userId);
       this.server.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
