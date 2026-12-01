@@ -12,7 +12,7 @@ export type RoomChatMessage = { id: string; roomId: string; userId: string; cont
 type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState; messages: RoomChatMessage[] } };
 type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
 
 export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: RoomMusicQueueItem[]) => void) {
   const socketRef = useRef<Socket | null>(null);
