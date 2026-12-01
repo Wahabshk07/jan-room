@@ -1,29 +1,55 @@
 # Jam Room load testing
 
 ## Scope
-`tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks liveness before load and dependency readiness afterward. If a test token and room ID are supplied, it samples chat-history reads once per 120 iterations so the test does not mistake the per-user API rate limit for server capacity. It does not claim to measure Socket.IO concurrency, chat broadcast fan-out, synchronized playback, provider APIs, or media bandwidth.
+
+`tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks API liveness before load and dependency readiness afterward. When a test token and room ID are supplied, it samples chat-history reads once per 120 iterations so the test does not mistake the per-user API rate limit for server capacity.
+
+This is an HTTP/API baseline, not a Socket.IO concurrency, chat fan-out, synchronized playback, provider API or media-bandwidth test. Those need separate workload profiles before drawing conclusions about those systems.
+
+## Profiles
+
+| Profile | Start rate | Hold target | Intended use |
+| --- | ---: | ---: | --- |
+| smoke | 1 RPS | 5 RPS | Verify the environment and script |
+| baseline | 5 RPS | 25 RPS | Establish a repeatable baseline |
+| stress | 25 RPS | 100 RPS | Find the first capacity limit in a dedicated environment |
+
+The target can be overridden from the CLI with `TARGET_RPS` (1-500). Increase rates gradually; do not jump directly to the stress profile on a shared environment.
 
 ## Local run
-Install Grafana k6, start API, PostgreSQL and Redis:
+
+Install Grafana k6 and start the API, PostgreSQL and Redis:
 
 ```bash
-BASE_URL=http://127.0.0.1:4000 TARGET_RPS=25 HOLD_DURATION=2m k6 run tests/load/rooms.k6.js
+BASE_URL=http://127.0.0.1:4000 PROFILE=smoke k6 run tests/load/rooms.k6.js
+```
+
+Baseline profile:
+
+```bash
+BASE_URL=http://127.0.0.1:4000 PROFILE=baseline HOLD_DURATION=2m k6 run tests/load/rooms.k6.js
 ```
 
 Authenticated room history:
 
 ```bash
-BASE_URL=https://staging-api.example.com ACCESS_TOKEN='<short-lived-token>' ROOM_ID='<room-uuid>' TARGET_RPS=25 HOLD_DURATION=2m k6 run tests/load/rooms.k6.js
+BASE_URL=https://staging-api.example.com ACCESS_TOKEN='<short-lived-token>' ROOM_ID='<room-uuid>' PROFILE=baseline k6 run tests/load/rooms.k6.js
 ```
 
-Never commit tokens. Run against staging or a dedicated load environment. Start at 5 RPS and increase gradually (10, 25, 50, 100). Do not run an aggressive load against production without explicit approval.
+Never commit tokens. Use staging or a dedicated load environment. The GitHub Actions workflow is manual, accepts the same profiles and stores the k6 summary as an artifact. Remote targets must use HTTPS. Do not run an aggressive load against production without explicit approval.
 
-## Sustainable capacity criteria
-Report achieved request rate, p50/p95/p99 latency, failure rate, dropped iterations, API CPU/memory, PostgreSQL CPU/connections/slow queries and Redis latency. Sustainable capacity is the highest full hold stage meeting the SLO without resource saturation or rising errors. Repeat three times and use the lowest stable result.
+## Pass criteria and reporting
 
-Initial SLO: failure rate below 1%, p95 below 500 ms and p99 below 1 s for public room discovery; no dropped iterations or database pool exhaustion.
+The script enforces these initial thresholds for the measured workload:
 
-A result is valid only for the tested deployment size, region, database tier, cache, network and traffic mix. Do not extrapolate it as a universal project RPS.
+- HTTP failure rate below 1%.
+- Overall p95 below 500 ms and p99 below 1 s.
+- Public room discovery p95 below 500 ms.
+- No dropped iterations.
+
+For each run, record achieved request rate, p50/p95/p99 latency, failure rate, dropped iterations, API CPU/memory, PostgreSQL CPU/connections/slow queries and Redis latency. A sustainable capacity result is the highest full hold stage meeting the SLO without resource saturation or rising errors. Repeat three times and use the lowest stable result.
+
+A result applies only to the tested deployment size, region, database tier, cache, network and traffic mix. It is not a universal project RPS claim. This test alone does not identify the bottleneck; correlate it with application and infrastructure telemetry.
 
 ## Client request reduction
 
