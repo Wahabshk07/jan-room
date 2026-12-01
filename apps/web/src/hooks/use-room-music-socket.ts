@@ -98,6 +98,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socketRef.current = socket;
     socket.on("connect", () => {
       setConnected(true);
+      setError("");
       socket.emit("room:join", { roomId }, (ack: JoinAck) => {
         if (!ack?.success || !ack.data) {
           setError("You do not have access to this room's live session.");
@@ -118,9 +119,6 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
           setError("Your session has expired. Please sign in again.");
           return;
         }
-        socket.auth = { token: session.accessToken };
-        socket.disconnect();
-        socket.connect();
         setError("");
       } catch {
         setError("Session refresh is temporarily unavailable. The live room will retry when the connection returns.");
