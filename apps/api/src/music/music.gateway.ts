@@ -45,6 +45,20 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     return true;
   }
 
+  private async ensureRoomAccess(client: AuthenticatedSocket, roomId: string, userId: string) {
+    try {
+      await this.music.canAccessRoom(roomId, userId);
+      return true;
+    } catch {
+      // Remove revoked members from the Socket.IO room so they cannot receive
+      // broadcasts even if they never send another protected event.
+      client.data.roomIds?.delete(roomId);
+      await client.leave(`room:${roomId}`);
+      await this.publishPresence(roomId);
+      return false;
+    }
+  }
+
   private async publishPresence(roomId: string) {
     const room = `room:${roomId}`;
     const sockets = await this.server.in(room).fetchSockets();
@@ -98,6 +112,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const roomId: string = requestedRoomId;
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      // Socket room membership is only a routing optimization, never authorization.
+      if (!await this.ensureRoomAccess(client, roomId, userId)) return { success: false, error: 'ROOM_ACCESS_DENIED' };
       await this.social.throttlePlayback(roomId, userId);
       const command = plainToInstance(PlaybackCommandDto, requestedCommand);
       const validationErrors = await validate(command);
@@ -119,6 +135,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      if (!await this.ensureRoomAccess(client, roomId, userId)) return { success: false, error: 'ROOM_ACCESS_DENIED' };
       const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');
       this.server.to(`room:${roomId}`).emit('chat:message', message);
       return { success: true, data: message };
@@ -138,6 +155,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const roomId: string = requestedRoomId;
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      if (!await this.ensureRoomAccess(client, roomId, userId)) return { success: false, error: 'ROOM_ACCESS_DENIED' };
       const queue = await this.social.queue(roomId, userId);
       client.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };

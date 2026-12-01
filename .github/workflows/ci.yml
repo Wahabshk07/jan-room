@@ -6,6 +6,7 @@ on:
       - main
       - development
       - "feature/**"
+      - "stabilization/**"
   pull_request:
     branches:
       - main
