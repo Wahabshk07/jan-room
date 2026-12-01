@@ -16,13 +16,20 @@ export class SocialService {
     return member;
   }
 
-  async messages(roomId: string, userId: string, before?: string) {
+  async messages(roomId: string, userId: string, before?: string, beforeId?: string) {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
     if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
+    if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId)) throw new BadRequestException('Invalid message cursor');
+    const cursorDate = before ? new Date(before) : null;
+    const cursorWhere = cursorDate
+      ? beforeId
+        ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: beforeId } }] }
+        : { createdAt: { lt: cursorDate } }
+      : {};
     const items = await this.prisma.roomMessage.findMany({
-      where: { roomId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
-      take: 50, orderBy: { createdAt: 'desc' },
+      where: { roomId, ...cursorWhere },
+      take: 50, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
     });
     return items.reverse();
