@@ -166,3 +166,48 @@ describe('MusicService playback transitions', () => {
     expect(tx.roomPlaybackState.upsert).not.toHaveBeenCalled();
   });
 });
+
+
+describe('MusicService concurrent playback commands', () => {
+  it('allows only one command from the same playback version to commit', async () => {
+    let state: Record<string, unknown> | null = null;
+    let tail = Promise.resolve();
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn(async () => state ? { ...state } : null),
+        upsert: jest.fn(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
+          state = state
+            ? { ...state, ...update, version: Number(state.version) + 1 }
+            : { ...create };
+          return { ...state };
+        }),
+      },
+      roomQueueItem: {
+        findMany: jest.fn().mockResolvedValue([
+          { trackId: 'track-a', position: 0, votes: [{ value: 1 }] },
+        ]),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn(async (work: (client: unknown) => Promise<unknown>) => {
+        let release!: () => void;
+        const previous = tail;
+        tail = new Promise<void>(resolve => { release = resolve; });
+        await previous;
+        try { return await work(tx); } finally { release(); }
+      }),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    const results = await Promise.allSettled([
+      service.commandPlayback('room-id', 'host-id', { action: 'PLAY', expectedVersion: 0 }),
+      service.commandPlayback('room-id', 'host-id', { action: 'PLAY', expectedVersion: 0 }),
+    ]);
+
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
+    expect(state?.version).toBe(1);
+    expect(tx.roomPlaybackState.upsert).toHaveBeenCalledTimes(1);
+  });
+});
