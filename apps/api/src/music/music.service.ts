@@ -239,6 +239,13 @@ export class MusicService {
     });
   }
 
+  async isSessionActive(sessionId: string, userId: string) {
+    return Boolean(await this.prisma.authSession.findFirst({
+      where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    }));
+  }
+
   async canAccessRoom(roomId: string, userId: string) {
     await this.requireMember(roomId, userId);
     return true;
