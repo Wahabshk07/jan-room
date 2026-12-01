@@ -1,0 +1,111 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jam_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: jam_room
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jam_admin -d jam_room"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: jam-room-api:production
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      API_REPLICAS: 1
+      WEB_URL: ${WEB_URL:?Set WEB_URL to your frontend origin}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to trusted frontend origins}
+      DATABASE_URL: postgresql://jam_admin:${POSTGRES_PASSWORD}@postgres:5432/jam_room?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
+      MUSIC_STORAGE_DIR: /workspace/.data/music
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      SPOTIFY_MARKET: ${SPOTIFY_MARKET:-PK}
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_EXTERNAL_PORT:-4000}:4000"
+    volumes:
+      - music_data:/workspace/.data/music
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 1g
+
+  # Optional: use this only when self-hosting the web app.
+  # For Vercel, deploy apps/web separately and do not enable this profile.
+  web:
+    profiles: ["self-hosted"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
+    image: jam-room-web:production
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_EXTERNAL_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 1g
+
+volumes:
+  postgres_data:
+  redis_data:
+  music_data:
+
+networks:
+  backend:
+    driver: bridge
