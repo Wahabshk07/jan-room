@@ -139,7 +139,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
       const queue = await this.social.queue(roomId, userId);
-      this.server.to(`room:${roomId}`).emit('queue:state', queue);
+      client.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
