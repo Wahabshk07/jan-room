@@ -48,7 +48,7 @@ describe('MusicService external provider queue access', () => {
       musicTrack: { findFirst: jest.fn().mockResolvedValue({ id: 'youtube-track' }) },
       $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
     };
-    const service = new MusicService(prisma as never, {} as never, {} as never);
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
     await service.addQueueItem('room-id', 'member-id', 'youtube-track');
     expect(prisma.musicTrack.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ OR: expect.arrayContaining([
