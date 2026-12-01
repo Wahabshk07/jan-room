@@ -16,13 +16,20 @@ export class SocialService {
     return member;
   }
 
-  async messages(roomId: string, userId: string, before?: string) {
+  async messages(roomId: string, userId: string, before?: string, beforeId?: string) {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
     if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
+    if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId)) throw new BadRequestException('Invalid message cursor');
+    const cursorDate = before ? new Date(before) : null;
+    const cursorWhere = cursorDate
+      ? beforeId
+        ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: beforeId } }] }
+        : { createdAt: { lt: cursorDate } }
+      : {};
     const items = await this.prisma.roomMessage.findMany({
-      where: { roomId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
-      take: 50, orderBy: { createdAt: 'desc' },
+      where: { roomId, ...cursorWhere },
+      take: 50, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
     });
     return items.reverse();
@@ -117,22 +124,35 @@ export class SocialService {
     await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
+  private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034' || attempt === 2) throw error;
+      }
+    }
+    throw new Error('Serializable transaction retry limit reached');
+  }
+
   async moveQueueItem(roomId: string, itemId: string, userId: string, direction: 'UP' | 'DOWN') {
     const member = await this.requireMember(roomId, userId);
     await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
-    return this.prisma.$transaction(async tx => {
+    return this.serializable(async tx => {
+      const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (currentMember?.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can reorder the queue');
       const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
       const index = items.findIndex(item => item.id === itemId);
-      const target = items[index + (direction === 'UP' ? -1 : 1)];
       if (index < 0) throw new NotFoundException('Queue item not found');
+      const target = items[index + (direction === 'UP' ? -1 : 1)];
       if (!target) return items;
       const current = items[index];
-      const temporary = -1;
+      const temporary = Math.min(-1, ...items.map(item => item.position)) - 1;
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: temporary } });
       await tx.roomQueueItem.update({ where: { id: target.id }, data: { position: current.position } });
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: target.position } });
       return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' } });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    });
   }
 }

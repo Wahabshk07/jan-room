@@ -32,7 +32,7 @@ pnpm dev
 - API liveness: http://localhost:4000/api/v1/health
 - API readiness: http://localhost:4000/api/v1/health/ready
 
-The API and web app read the root `.env`. Use unique random values for JWT secrets outside local development.
+The API and web app read the root `.env`. Use unique random values for JWT secrets outside local development. Keep `API_REPLICAS=1`: Socket.IO currently uses the in-process adapter, so multiple API replicas are not supported until a shared Redis adapter is configured.
 
 ## Authentication endpoints
 

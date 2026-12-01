@@ -1,9 +1,10 @@
+import { NotFoundException } from '@nestjs/common';
 import { MusicGateway } from './music.gateway';
 
 describe('MusicGateway connection authentication', () => {
   it('disconnects a socket without an access token', async () => {
     const jwt = { verifyAsync: jest.fn() };
-    const music = {};
+    const music = { isSessionActive: jest.fn() };
     const gateway = new MusicGateway(jwt as never, music as never, {} as never);
     const client = {
       handshake: { auth: {} },
@@ -31,7 +32,7 @@ describe('MusicGateway connection authentication', () => {
 
 describe('MusicGateway revoked room membership', () => {
   it('evicts an already-connected socket when persisted membership is revoked', async () => {
-    const music = { canAccessRoom: jest.fn().mockRejectedValue(new Error('membership revoked')) };
+    const music = { isSessionActive: jest.fn().mockResolvedValue(true), canAccessRoom: jest.fn().mockRejectedValue(new NotFoundException('Room not found')) };
     const social = {};
     const gateway = new MusicGateway({} as never, music as never, social as never);
     const publishPresence = jest.spyOn(gateway as any, 'publishPresence').mockResolvedValue(undefined);
@@ -48,7 +49,7 @@ describe('MusicGateway revoked room membership', () => {
   });
 
   it('keeps the socket in the room when persisted membership is valid', async () => {
-    const music = { canAccessRoom: jest.fn().mockResolvedValue(true) };
+    const music = { isSessionActive: jest.fn().mockResolvedValue(true), canAccessRoom: jest.fn().mockResolvedValue(true) };
     const gateway = new MusicGateway({} as never, music as never, {} as never);
     const client = {
       data: { roomIds: new Set(['room-id']) },
@@ -57,5 +58,37 @@ describe('MusicGateway revoked room membership', () => {
 
     await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(true);
     expect(client.leave).not.toHaveBeenCalled();
+  });
+});
+
+describe('MusicGateway membership lookup failures', () => {
+  it('denies the event without evicting a member when membership lookup fails unexpectedly', async () => {
+    const music = { isSessionActive: jest.fn().mockResolvedValue(true), canAccessRoom: jest.fn().mockRejectedValue(new Error('database unavailable')) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const publishPresence = jest.spyOn(gateway as any, 'publishPresence').mockResolvedValue(undefined);
+    const client = {
+      data: { roomIds: new Set(['room-id']) },
+      leave: jest.fn().mockResolvedValue(undefined),
+    };
+
+    await expect((gateway as any).ensureRoomAccess(client, 'room-id', 'user-id')).resolves.toBe(false);
+
+    expect(client.data.roomIds.has('room-id')).toBe(true);
+    expect(client.leave).not.toHaveBeenCalled();
+    expect(publishPresence).not.toHaveBeenCalled();
+  });
+});
+
+describe('MusicGateway session revocation', () => {
+  it('disconnects a socket after its persisted session is revoked', async () => {
+    const music = { isSessionActive: jest.fn().mockResolvedValue(false) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const client = {
+      data: { userId: 'user-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000 },
+      disconnect: jest.fn(),
+    };
+
+    await expect((gateway as any).isSocketActive(client)).resolves.toBe(false);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
   });
 });

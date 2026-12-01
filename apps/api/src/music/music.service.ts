@@ -1,7 +1,7 @@
 import {
   BadRequestException, ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
-import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus } from '@prisma/client';
+import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MusicStorageService } from './music-storage.service';
 import { MusicProviderRegistry } from './music-provider.registry';
@@ -75,6 +75,7 @@ export class MusicService {
   }) {
     if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
     if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
+    if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
     const detected = this.detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
     if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
@@ -100,7 +101,7 @@ export class MusicService {
     if (buffer.length >= 2 && buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0) return { extension: 'mp3', mime: 'audio/mpeg' };
     if (buffer.length >= 12 && buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WAVE') return { extension: 'wav', mime: 'audio/wav' };
     if (buffer.length >= 4 && buffer.subarray(0, 4).toString() === 'fLaC') return { extension: 'flac', mime: 'audio/flac' };
-    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp') return { extension: 'm4a', mime: 'audio/mp4' };
+    if (buffer.length >= 12 && buffer.subarray(4, 8).toString() === 'ftyp' && ['M4A ', 'M4B ', 'M4P '].includes(buffer.subarray(8, 12).toString())) return { extension: 'm4a', mime: 'audio/mp4' };
     return null;
   }
 
@@ -193,50 +194,83 @@ export class MusicService {
   async commandPlayback(roomId: string, userId: string, dto: PlaybackCommandDto) {
     const member = await this.requireMember(roomId, userId);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can control playback');
-    const current = await this.prisma.roomPlaybackState.findUnique({ where: { roomId } });
-    const now = new Date();
-    const elapsed = current?.status === PlaybackStatus.PLAYING ? Math.max(0, now.getTime() - current.anchorAt.getTime()) * current.playbackRate : 0;
-    const currentPosition = (current?.positionMs ?? 0) + elapsed;
-    let trackId = current?.trackId ?? null;
-    let status: PlaybackStatus = current?.status ?? PlaybackStatus.STOPPED;
-    let positionMs = Math.floor(currentPosition);
-    if (dto.action === 'PLAY') {
-      if (dto.trackId) {
-        const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
-        if (!track) throw new NotFoundException('Track not found');
-        if (track.provider === MusicProvider.SPOTIFY) throw new BadRequestException('Spotify playback is controlled in Spotify and cannot be synchronized');
-        if (track.provider === MusicProvider.ROYALTY_FREE && (!track.storageKey || !track.licenseName || !track.licenseUrl)) throw new NotFoundException('Track has no verified licensed audio asset');
-        if (track.provider === MusicProvider.UPLOAD && track.uploadedById !== userId) {
-          const queued = await this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId: track.id } });
-          if (!queued) throw new NotFoundException('Track is not available in this room queue');
+
+    if (dto.action === 'PLAY' && dto.trackId) {
+      const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
+      if (!track) throw new NotFoundException('Track not found');
+      if (track.provider === MusicProvider.SPOTIFY) throw new BadRequestException('Spotify playback is controlled in Spotify and cannot be synchronized');
+      if (track.provider === MusicProvider.ROYALTY_FREE && (!track.storageKey || !track.licenseName || !track.licenseUrl)) throw new NotFoundException('Track has no verified licensed audio asset');
+      if (track.provider === MusicProvider.UPLOAD && track.uploadedById !== userId) {
+        const queued = await this.prisma.roomQueueItem.findFirst({ where: { roomId, trackId: track.id } });
+        if (!queued) throw new NotFoundException('Track is not available in this room queue');
+      }
+    }
+
+    return this.serializable(async tx => {
+      const current = await tx.roomPlaybackState.findUnique({ where: { roomId } });
+      const now = new Date();
+      const elapsed = current?.status === PlaybackStatus.PLAYING
+        ? Math.max(0, now.getTime() - current.anchorAt.getTime()) * current.playbackRate
+        : 0;
+      let trackId = current?.trackId ?? null;
+      let status: PlaybackStatus = current?.status ?? PlaybackStatus.STOPPED;
+      let positionMs = Math.floor((current?.positionMs ?? 0) + elapsed);
+
+      if (dto.action === 'PLAY') {
+        if (dto.trackId) {
+          trackId = dto.trackId;
+          positionMs = 0;
         }
-        trackId = track.id;
+        if (!trackId) {
+          const queue = await tx.roomQueueItem.findMany({
+            where: { roomId },
+            select: { trackId: true, position: true, votes: { select: { value: true } } },
+          });
+          queue.sort((a, b) =>
+            b.votes.reduce((sum, vote) => sum + vote.value, 0) -
+            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+          );
+          if (!queue[0]) throw new BadRequestException('Queue is empty');
+          trackId = queue[0].trackId;
+        }
+        status = PlaybackStatus.PLAYING;
+      } else if (dto.action === 'PAUSE') {
+        status = PlaybackStatus.PAUSED;
+      } else if (dto.action === 'STOP') {
+        status = PlaybackStatus.STOPPED;
+        positionMs = 0;
+      } else if (dto.action === 'SEEK') {
+        if (dto.positionMs === undefined) throw new BadRequestException('positionMs is required for seek');
+        positionMs = dto.positionMs;
+      } else if (dto.action === 'NEXT') {
+        const items = await tx.roomQueueItem.findMany({
+          where: { roomId },
+          select: { trackId: true, position: true, votes: { select: { value: true } } },
+        });
+        items.sort((a, b) =>
+          b.votes.reduce((sum, vote) => sum + vote.value, 0) -
+          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+        );
+        const index = items.findIndex(item => item.trackId === trackId);
+        const next = items[index + 1];
+        trackId = next?.trackId ?? null;
+        status = next ? PlaybackStatus.PLAYING : PlaybackStatus.STOPPED;
         positionMs = 0;
       }
-      if (!trackId) {
-        const [first] = await this.social.queue(roomId, userId);
-        if (!first) throw new BadRequestException('Queue is empty');
-        trackId = first.trackId;
-      }
-      status = PlaybackStatus.PLAYING;
-    } else if (dto.action === 'PAUSE') status = PlaybackStatus.PAUSED;
-    else if (dto.action === 'STOP') { status = PlaybackStatus.STOPPED; positionMs = 0; }
-    else if (dto.action === 'SEEK') {
-      if (dto.positionMs === undefined) throw new BadRequestException('positionMs is required for seek');
-      positionMs = dto.positionMs;
-    } else if (dto.action === 'NEXT') {
-      const items = await this.social.queue(roomId, userId);
-      const index = items.findIndex(item => item.trackId === trackId);
-      const next = items[index + 1];
-      trackId = next?.trackId ?? null;
-      status = next ? PlaybackStatus.PLAYING : PlaybackStatus.STOPPED;
-      positionMs = 0;
-    }
-    return this.prisma.roomPlaybackState.upsert({
-      where: { roomId },
-      create: { roomId, trackId, status, positionMs, anchorAt: now, version: 1 },
-      update: { trackId, status, positionMs, anchorAt: now, version: { increment: 1 } },
+
+      return tx.roomPlaybackState.upsert({
+        where: { roomId },
+        create: { roomId, trackId, status, positionMs, anchorAt: now, version: 1 },
+        update: { trackId, status, positionMs, anchorAt: now, version: { increment: 1 } },
+      });
     });
+  }
+
+  async isSessionActive(sessionId: string, userId: string) {
+    return Boolean(await this.prisma.authSession.findFirst({
+      where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() }, user: { is: { status: UserStatus.ACTIVE } } },
+      select: { id: true },
+    }));
   }
 
   async canAccessRoom(roomId: string, userId: string) {

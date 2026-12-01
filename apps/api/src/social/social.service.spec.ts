@@ -38,3 +38,67 @@ describe('SocialService', () => {
     expect(prisma.roomQueueVote.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe('SocialService stable message pagination', () => {
+  it('uses the timestamp and id as a deterministic compound cursor', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn().mockResolvedValue([]) },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await service.messages('room-id', 'user-id', '2026-12-01T10:00:00.000Z', '123e4567-e89b-42d3-a456-426614174000');
+
+    expect((service as any).prisma.roomMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        roomId: 'room-id',
+        OR: [
+          { createdAt: { lt: new Date('2026-12-01T10:00:00.000Z') } },
+          { createdAt: new Date('2026-12-01T10:00:00.000Z'), id: { lt: '123e4567-e89b-42d3-a456-426614174000' } },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+    }));
+  });
+
+  it('rejects malformed message ids in a compound cursor', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn() },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await expect(service.messages('room-id', 'user-id', '2026-12-01T10:00:00.000Z', 'not-a-uuid'))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+
+describe('SocialService queue reorder concurrency', () => {
+  it('rechecks host membership and swaps positions in a serializable transaction', async () => {
+    const tx = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      roomQueueItem: {
+        findMany: jest.fn()
+          .mockResolvedValueOnce([{ id: 'a', position: 0 }, { id: 'b', position: 1 }])
+          .mockResolvedValueOnce([{ id: 'b', position: 0 }, { id: 'a', position: 1 }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown, options: unknown) => {
+        expect(options).toEqual({ isolationLevel: 'Serializable' });
+        return work(tx);
+      }),
+    };
+    const service = new SocialService(prisma as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await service.moveQueueItem('room-id', 'b', 'host-id', 'UP');
+
+    expect(tx.roomMember.findUnique).toHaveBeenCalledWith({
+      where: { roomId_userId: { roomId: 'room-id', userId: 'host-id' } },
+      select: { role: true },
+    });
+    expect(tx.roomQueueItem.update).toHaveBeenCalledTimes(3);
+  });
+});

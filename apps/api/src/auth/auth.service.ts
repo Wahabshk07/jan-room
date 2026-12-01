@@ -42,7 +42,7 @@ export class AuthService {
       select: { id: true, email: true, profile: { select: { displayName: true, avatarUrl: true } } },
     });
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, email: user.email },
+      { sub: user.id, sid: session.id, email: user.email },
       { expiresIn: ACCESS_TOKEN_TTL },
     );
     return { accessToken, refreshToken, expiresAt: session.expiresAt, user };
@@ -115,7 +115,7 @@ export class AuthService {
       throw new UnauthorizedException('Account is not active');
     }
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, email: user.email },
+      { sub: user.id, sid: existing.id, email: user.email },
       { expiresIn: ACCESS_TOKEN_TTL },
     );
     return { accessToken, refreshToken: nextToken, expiresAt: nextExpiry, user };

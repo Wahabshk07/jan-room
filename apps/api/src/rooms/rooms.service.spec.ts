@@ -46,3 +46,27 @@ describe('RoomsService authorization and room lifecycle', () => {
     await expect(service.leave('r1', 'u1')).rejects.toBeInstanceOf(ConflictException);
   });
 });
+
+
+describe('RoomsService leave concurrency', () => {
+  it('uses a serializable transaction when decrementing room membership', async () => {
+    const tx = {
+      roomMember: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'member-id', role: RoomMemberRole.MEMBER }),
+        delete: jest.fn().mockResolvedValue({}),
+      },
+      room: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: jest.fn((work: (client: unknown) => unknown, options: unknown) => {
+        expect(options).toEqual({ isolationLevel: 'Serializable' });
+        return work(tx);
+      }),
+    };
+    const service = new RoomsService(prisma as never);
+
+    await expect(service.leave('room-id', 'user-id')).resolves.toEqual({ success: true });
+    expect(tx.roomMember.delete).toHaveBeenCalledWith({ where: { id: 'member-id' } });
+    expect(tx.room.update).toHaveBeenCalledWith({ where: { id: 'room-id' }, data: { memberCount: { decrement: 1 } } });
+  });
+});

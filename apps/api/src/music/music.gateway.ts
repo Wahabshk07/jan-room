@@ -3,6 +3,7 @@ import {
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { isUUID, validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
@@ -10,7 +11,7 @@ import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
 
-type AuthenticatedSocket = Socket & { data: { userId?: string; expiresAt?: number; roomIds?: Set<string> } };
+type AuthenticatedSocket = Socket & { data: { userId?: string; sessionId?: string; expiresAt?: number; roomIds?: Set<string> } };
 
 @WebSocketGateway({
   namespace: '/music',
@@ -28,17 +29,22 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return;
     }
     try {
-      const payload = await this.jwt.verifyAsync<{ sub: string; exp?: number }>(token);
-      if (!payload.sub || !isUUID(payload.sub) || typeof payload.exp !== 'number') throw new Error('Invalid token claims');
+      const payload = await this.jwt.verifyAsync<{ sub: string; sid?: string; exp?: number }>(token);
+      if (!payload.sub || !isUUID(payload.sub) || !payload.sid || !isUUID(payload.sid) || typeof payload.exp !== 'number') throw new Error('Invalid token claims');
       client.data.userId = payload.sub;
+      client.data.sessionId = payload.sid;
       client.data.expiresAt = payload.exp * 1000;
     } catch {
       client.disconnect(true);
     }
   }
 
-  private isSocketActive(client: AuthenticatedSocket) {
-    if (!client.data.userId || !client.data.expiresAt || Date.now() >= client.data.expiresAt) {
+  private async isSocketActive(client: AuthenticatedSocket) {
+    if (!client.data.userId || !client.data.sessionId || !client.data.expiresAt || Date.now() >= client.data.expiresAt) {
+      client.disconnect(true);
+      return false;
+    }
+    if (!await this.music.isSessionActive(client.data.sessionId, client.data.userId)) {
       client.disconnect(true);
       return false;
     }
@@ -49,9 +55,10 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       await this.music.canAccessRoom(roomId, userId);
       return true;
-    } catch {
-      // Remove revoked members from the Socket.IO room so they cannot receive
-      // broadcasts even if they never send another protected event.
+    } catch (error) {
+      // Only a confirmed authorization failure should evict the socket.
+      // Infrastructure failures must deny this operation without corrupting presence.
+      if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) return false;
       client.data.roomIds?.delete(roomId);
       await client.leave(`room:${roomId}`);
       await this.publishPresence(roomId);
@@ -72,7 +79,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('room:join')
   async joinRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
     if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId)) {
@@ -102,7 +109,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
     const requestedCommand = body?.command;
@@ -129,7 +136,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('chat:send')
   async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const roomId = body?.roomId;
     if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
@@ -146,7 +153,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
     if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId)) {

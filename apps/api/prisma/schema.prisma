@@ -212,7 +212,7 @@ model RoomMessage {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  @@index([roomId, createdAt(sort: Desc)])
+  @@index([roomId, createdAt(sort: Desc), id(sort: Desc)], map: "room_messages_room_created_cursor_idx")
   @@index([userId, createdAt(sort: Desc)])
   @@map("room_messages")
 }
