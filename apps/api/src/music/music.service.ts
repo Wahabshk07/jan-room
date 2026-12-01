@@ -1,7 +1,7 @@
 import {
   BadRequestException, ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
-import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus } from '@prisma/client';
+import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { MusicStorageService } from './music-storage.service';
 import { MusicProviderRegistry } from './music-provider.registry';
@@ -267,7 +267,7 @@ export class MusicService {
 
   async isSessionActive(sessionId: string, userId: string) {
     return Boolean(await this.prisma.authSession.findFirst({
-      where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() }, user: { is: { status: UserStatus.ACTIVE } } },
       select: { id: true },
     }));
   }
