@@ -2,6 +2,9 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuard
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { SocialService } from './social.service';
+import { SendRoomMessageDto } from './dto/send-room-message.dto';
+import { VoteQueueItemDto } from './dto/vote-queue-item.dto';
+import { MoveQueueItemDto } from './dto/move-queue-item.dto';
 
 type AuthRequest = Request & { user: { userId: string } };
 
@@ -16,7 +19,7 @@ export class SocialController {
   }
 
   @Post('messages')
-  sendMessage(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() body: { content: string }) {
+  sendMessage(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() body: SendRoomMessageDto) {
     return this.social.sendMessage(roomId, req.user.userId, body.content);
   }
 
@@ -26,12 +29,12 @@ export class SocialController {
   }
 
   @Post('queue/:itemId/vote')
-  vote(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: { value: number }) {
+  vote(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: VoteQueueItemDto) {
     return this.social.vote(roomId, itemId, req.user.userId, body.value);
   }
 
   @Post('queue/:itemId/move')
-  move(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: { direction: 'UP' | 'DOWN' }) {
+  move(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: MoveQueueItemDto) {
     return this.social.moveQueueItem(roomId, itemId, req.user.userId, body.direction);
   }
 }
