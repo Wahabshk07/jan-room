@@ -66,7 +66,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
-      await this.social.throttleRoomJoin(roomId, userId);
+      await this.social.throttleRoomJoin(userId);
       await this.music.canAccessRoom(roomId, userId);
       const [queue, playback, messages] = await Promise.all([
         this.social.queue(roomId, userId),
