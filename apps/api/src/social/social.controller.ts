@@ -17,7 +17,7 @@ export class SocialController {
 
   @Post('messages')
   sendMessage(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() body: { content: string }) {
-    return this.social.sendMessage(roomId, req.user.userId, body?.content);
+    return this.social.sendMessage(roomId, req.user.userId, body.content);
   }
 
   @Get('collaborative-queue')
@@ -27,11 +27,11 @@ export class SocialController {
 
   @Post('queue/:itemId/vote')
   vote(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: { value: number }) {
-    return this.social.vote(roomId, itemId, req.user.userId, body?.value);
+    return this.social.vote(roomId, itemId, req.user.userId, body.value);
   }
 
   @Post('queue/:itemId/move')
   move(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest, @Body() body: { direction: 'UP' | 'DOWN' }) {
-    return this.social.moveQueueItem(roomId, itemId, req.user.userId, body?.direction);
+    return this.social.moveQueueItem(roomId, itemId, req.user.userId, body.direction);
   }
 }
