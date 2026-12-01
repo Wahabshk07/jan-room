@@ -61,11 +61,12 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       client.data.roomIds ??= new Set<string>();
       client.data.roomIds.add(roomId);
       await this.publishPresence(roomId);
-      const [queue, playback] = await Promise.all([
+      const [queue, playback, messages] = await Promise.all([
         this.social.queue(roomId, userId),
         this.music.getPlayback(roomId, userId),
+        this.social.messages(roomId, userId),
       ]);
-      return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() } } };
+      return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() }, messages } };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
     }
