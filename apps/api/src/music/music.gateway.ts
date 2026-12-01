@@ -109,7 +109,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
     const requestedCommand = body?.command;
@@ -136,7 +136,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('chat:send')
   async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const roomId = body?.roomId;
     if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
@@ -153,7 +153,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
-    if (!this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
     if (typeof userId !== 'string' || !userId || typeof requestedRoomId !== 'string' || !isUUID(requestedRoomId)) {
