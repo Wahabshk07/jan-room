@@ -101,7 +101,7 @@ export default function RoomMusicPage() {
   async function add(trackId: string) {
     setBusy(true);
     try {
-      await request(`rooms/${roomId}/collaborative-queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
       notifyQueueChanged();
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
