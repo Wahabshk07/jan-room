@@ -118,7 +118,7 @@ export default function RoomMusicPage() {
     setBusy(true);
     try {
       const added = await request<QueueItem>(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
-      setQueue(current => [...current.filter(item => item.id !== added.id), added].sort((a, b) => a.position - b.position));
+      setQueue(current => [...current.filter(item => item.id !== added.id), added].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.position - b.position));
       notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
     finally { setBusy(false); }
