@@ -31,7 +31,8 @@ export class SocialService {
   async sendMessage(roomId: string, userId: string, content: string) {
     await this.limiter.consume(`chat:${roomId}:${userId}`, 8, 10_000);
     await this.requireMember(roomId, userId);
-    const message = content?.trim();
+    if (typeof content !== 'string') throw new BadRequestException('Message must be text');
+    const message = content.trim();
     if (!message || message.length > 1000) throw new BadRequestException('Message must contain 1–1000 characters');
     return this.prisma.roomMessage.create({
       data: { roomId, userId, content: message },
@@ -83,6 +84,14 @@ export class SocialService {
       voteCount: scores.get(item.id)?.voteCount ?? 0,
       myVote: myVotes.get(item.id) ?? 0,
     })).sort((a, b) => b.score - a.score || a.position - b.position);
+  }
+
+  async throttleRoomJoin(roomId: string, userId: string) {
+    await this.limiter.consume(`room-join:${roomId}:${userId}`, 20, 60_000);
+  }
+
+  async throttlePlayback(roomId: string, userId: string) {
+    await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
   async moveQueueItem(roomId: string, itemId: string, userId: string, direction: 'UP' | 'DOWN') {
