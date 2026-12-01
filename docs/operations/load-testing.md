@@ -1,7 +1,7 @@
 # Jam Room load testing
 
 ## Scope
-`tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks liveness before load and dependency readiness afterward. It does not claim to measure Socket.IO concurrency, chat broadcast fan-out, synchronized playback, provider APIs, or media bandwidth.
+`tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks liveness before load and dependency readiness afterward. If a test token and room ID are supplied, it samples chat-history reads once per 120 iterations so the test does not mistake the per-user API rate limit for server capacity. It does not claim to measure Socket.IO concurrency, chat broadcast fan-out, synchronized playback, provider APIs, or media bandwidth.
 
 ## Local run
 Install Grafana k6, start API, PostgreSQL and Redis:
