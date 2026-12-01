@@ -96,7 +96,7 @@ describe('MusicGateway session revocation', () => {
 
 describe('MusicGateway stale playback commands', () => {
   it('returns the latest authoritative state when a command loses a version race', async () => {
-    const latest = { roomId: 'room-id', trackId: 'track-b', status: 'PLAYING', version: 8 };
+    const latest = { roomId: '00000000-0000-4000-8000-000000000001', trackId: 'track-b', status: 'PLAYING', version: 8 };
     const music = {
       isSessionActive: jest.fn().mockResolvedValue(true),
       canAccessRoom: jest.fn().mockResolvedValue(true),
@@ -106,15 +106,15 @@ describe('MusicGateway stale playback commands', () => {
     const social = { throttlePlayback: jest.fn().mockResolvedValue(undefined) };
     const gateway = new MusicGateway({} as never, music as never, social as never);
     const client = {
-      data: { userId: 'host-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000, roomIds: new Set(['room-id']) },
+      data: { userId: 'host-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000, roomIds: new Set(['00000000-0000-4000-8000-000000000001']) },
       disconnect: jest.fn(),
     };
 
     const result = await gateway.playbackCommand(client as never, {
-      roomId: 'room-id', command: { action: 'NEXT', expectedVersion: 7 },
+      roomId: '00000000-0000-4000-8000-000000000001', command: { action: 'NEXT', expectedVersion: 7 },
     });
 
     expect(result).toMatchObject({ success: false, error: 'STALE_PLAYBACK_STATE', data: latest });
-    expect(music.getPlayback).toHaveBeenCalledWith('room-id', 'host-id');
+    expect(music.getPlayback).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'host-id');
   });
 });
