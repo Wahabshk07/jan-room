@@ -16,6 +16,7 @@ const webHost = (() => {
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  output: process.env.DOCKER_BUILD === '1' ? 'standalone' : undefined,
   allowedDevOrigins: [webHost, '127.0.0.1', 'localhost'],
 };
 
