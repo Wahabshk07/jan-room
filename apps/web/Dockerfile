@@ -1,6 +1,6 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /workspace
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@10.24.0 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
