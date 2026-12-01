@@ -3,7 +3,7 @@ import {
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { isUUID, validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
@@ -129,7 +129,11 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const synchronized = { ...snapshot, serverNow: Date.now() };
       this.server.to(`room:${roomId}`).emit('playback:state', synchronized);
       return { success: true, data: synchronized };
-    } catch {
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        const latest = await this.music.getPlayback(roomId, userId);
+        return { success: false, error: 'STALE_PLAYBACK_STATE', data: { ...latest, serverNow: Date.now() } };
+      }
       return { success: false, error: 'PLAYBACK_COMMAND_FAILED' };
     }
   }
