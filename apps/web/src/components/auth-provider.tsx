@@ -1,6 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  clearSession, getAccessToken, getSessionUser, refreshSession as refreshBffSession,
+  setSession as publishSession, subscribeSession,
+} from "@/lib/auth-session";
 
 type User = { id: string; email: string; profile: { displayName: string; avatarUrl: string | null } | null };
 type AuthContextValue = {
@@ -8,58 +12,48 @@ type AuthContextValue = {
   user: User | null;
   loading: boolean;
   setSession: (accessToken: string, user: User) => void;
+  refreshAccessToken: () => Promise<string | null>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const API_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
-let refreshInFlight: Promise<{ accessToken: string; user: User } | null> | null = null;
-
-async function refreshSession() {
-  if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_URL}/api/v1/auth/refresh`, {
-      method: "POST",
-      credentials: "include",
-    }).then(async (response) => {
-      if (!response.ok) return null;
-      return response.json() as Promise<{ accessToken: string; user: User }>;
-    }).catch(() => null).finally(() => { refreshInFlight = null; });
-  }
-  return refreshInFlight;
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(getAccessToken());
+  const [user, setUser] = useState<User | null>(getSessionUser());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    refreshSession().then((session) => {
-      if (!active || !session) return;
-      setAccessToken(session.accessToken);
-      setUser(session.user);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
+    const sync = () => {
+      setAccessToken(getAccessToken());
+      setUser(getSessionUser());
+    };
+    const unsubscribe = subscribeSession(sync);
+    refreshBffSession().finally(() => setLoading(false));
+    return unsubscribe;
   }, []);
 
-  const setSession = useCallback((token: string, nextUser: User) => {
-    setAccessToken(token);
-    setUser(nextUser);
+  const setAuthSession = useCallback((token: string, nextUser: User) => {
+    publishSession({ accessToken: token, user: nextUser });
+  }, []);
+
+  const refreshAccessToken = useCallback(async () => {
+    const session = await refreshBffSession();
+    return session?.accessToken ?? null;
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await fetch(`${API_URL}/api/v1/auth/logout`, { method: "POST", credentials: "include" });
+      await fetch("/api/bff/auth/logout", { method: "POST", credentials: "same-origin" });
     } finally {
-      setAccessToken(null);
-      setUser(null);
+      clearSession();
     }
   }, []);
 
-  const value = useMemo(() => ({ accessToken, user, loading, setSession, logout }), [accessToken, user, loading, setSession, logout]);
+  const value = useMemo(() => ({
+    accessToken, user, loading, setSession: setAuthSession, refreshAccessToken, logout,
+  }), [accessToken, user, loading, setAuthSession, refreshAccessToken, logout]);
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
