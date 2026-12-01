@@ -30,7 +30,12 @@ function rotateCookie(response: NextResponse, upstream: Response) {
 
 export async function authProxy(request: NextRequest, action: "login" | "register" | "refresh" | "logout") {
   const origin = request.headers.get("origin");
-  if (origin !== request.nextUrl.origin) {
+  const trustedOrigins = new Set([
+    request.nextUrl.origin,
+    process.env.WEB_URL,
+    ...(process.env.CORS_ORIGINS ?? "").split(","),
+  ].map((value) => value?.trim().replace(/\/$/, "")).filter(Boolean));
+  if (!origin || !trustedOrigins.has(origin.replace(/\/$/, ""))) {
     return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
   }
 
