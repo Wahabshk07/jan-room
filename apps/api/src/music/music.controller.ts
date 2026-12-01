@@ -9,6 +9,7 @@ import { MusicService } from './music.service';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { AddQueueItemDto } from './dto/add-queue-item.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
+import { SocialService } from '../social/social.service';
 
 type AuthRequest = Request & { user: { userId: string } };
 type UploadedAudioFile = { buffer: Buffer; size: number };
@@ -16,7 +17,7 @@ type UploadedAudioFile = { buffer: Buffer; size: number };
 @Controller()
 @UseGuards(JwtAuthGuard)
 export class MusicController {
-  constructor(private readonly music: MusicService) {}
+  constructor(private readonly music: MusicService, private readonly social: SocialService) {}
 
   @Get('music/providers')
   providers() {
@@ -24,7 +25,8 @@ export class MusicController {
   }
 
   @Get('music/tracks')
-  search(@Query() query: MusicSearchDto, @Req() req: AuthRequest) {
+  async search(@Query() query: MusicSearchDto, @Req() req: AuthRequest) {
+    await this.social.throttleMusicSearch(req.user.userId);
     return this.music.search(query, req.user.userId);
   }
 
@@ -38,9 +40,9 @@ export class MusicController {
     @Req() req: AuthRequest,
   ) {
     if (!title?.trim() || title.length > 200) throw new BadRequestException('A title of up to 200 characters is required');
-    return this.music.createUpload(req.user.userId, file, {
+    return this.social.throttleUpload(req.user.userId).then(() => this.music.createUpload(req.user.userId, file, {
       title, artist, licenseConfirmed: licenseConfirmed === 'true',
-    });
+    }));
   }
 
   @Get('music/tracks/:trackId/audio')
@@ -69,12 +71,14 @@ export class MusicController {
   }
 
   @Post('rooms/:roomId/queue')
-  addQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: AddQueueItemDto) {
+  async addQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: AddQueueItemDto) {
+    await this.social.throttleQueueWrite(roomId, req.user.userId);
     return this.music.addQueueItem(roomId, req.user.userId, dto.trackId);
   }
 
   @Delete('rooms/:roomId/queue/:itemId')
-  removeQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest) {
+  async removeQueue(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('itemId', ParseUUIDPipe) itemId: string, @Req() req: AuthRequest) {
+    await this.social.throttleQueueWrite(roomId, req.user.userId);
     return this.music.removeQueueItem(roomId, itemId, req.user.userId);
   }
 
