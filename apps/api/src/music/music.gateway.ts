@@ -98,6 +98,9 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const roomId: string = requestedRoomId;
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      // Socket room membership is only a routing optimization, never an authorization source.
+      // Re-check persisted membership because a member may have been removed after joining.
+      await this.music.canAccessRoom(roomId, userId);
       await this.social.throttlePlayback(roomId, userId);
       const command = plainToInstance(PlaybackCommandDto, requestedCommand);
       const validationErrors = await validate(command);
@@ -119,6 +122,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      // Do not trust a previously joined socket after membership has changed.
+      await this.music.canAccessRoom(roomId, userId);
       const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');
       this.server.to(`room:${roomId}`).emit('chat:message', message);
       return { success: true, data: message };
@@ -138,6 +143,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const roomId: string = requestedRoomId;
     try {
       if (!client.data.roomIds?.has(roomId)) return { success: false, error: 'JOIN_ROOM_FIRST' };
+      // Revalidate access before reading and broadcasting room state.
+      await this.music.canAccessRoom(roomId, userId);
       const queue = await this.social.queue(roomId, userId);
       client.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
