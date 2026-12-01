@@ -8,6 +8,7 @@ import { isUUID, validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
+import { SocialService } from '../social/social.service';
 
 type AuthenticatedSocket = Socket & { data: { userId?: string; roomIds?: Set<string> } };
 
@@ -18,7 +19,7 @@ type AuthenticatedSocket = Socket & { data: { userId?: string; roomIds?: Set<str
 export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
 
-  constructor(private readonly jwt: JwtService, private readonly music: MusicService) {}
+  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService) {}
 
   async handleConnection(client: AuthenticatedSocket) {
     const token = client.handshake.auth?.token;
@@ -94,7 +95,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  @SubscribeMessage('queue:changed')
+  @SubscribeMessage('chat:send')\n  async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {\n    const userId = client.data.userId;\n    const roomId = body?.roomId;\n    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };\n    try {\n      const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');\n      this.server.to(`room:${roomId}`).emit('chat:message', message);\n      return { success: true, data: message };\n    } catch (error) {\n      return { success: false, error: error instanceof Error ? error.message : 'MESSAGE_FAILED' };\n    }\n  }\n\n  @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
