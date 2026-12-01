@@ -24,3 +24,11 @@ Report achieved request rate, p50/p95/p99 latency, failure rate, dropped iterati
 Initial SLO: failure rate below 1%, p95 below 500 ms and p99 below 1 s for public room discovery; no dropped iterations or database pool exhaustion.
 
 A result is valid only for the tested deployment size, region, database tier, cache, network and traffic mix. Do not extrapolate it as a universal project RPS.
+
+## Client request reduction
+
+The room music page avoids issuing a request for every keystroke: search waits 350 ms after typing stops, then reuses a 30-second in-memory result cache and deduplicates identical in-flight searches. The cache is bounded to 100 query entries and keyed by the active access token so user-specific uploads are not shared between sessions.
+
+Room queue, playback, chat and presence are initialized through the authenticated Socket.IO room join and maintained through room events. Queue mutations notify the room so members receive one shared queue snapshot; voting uses its returned snapshot directly and does not trigger a second queue read. Avoid adding polling or redundant REST refreshes for state already delivered by the socket.
+
+When validating request reduction, compare browser/API request counts for a fixed search-and-queue workflow before and after the change. Also verify that two signed-in users see queue changes, votes, chat and playback updates without refreshing. This client optimization is separate from server rate limits and does not change their thresholds.
