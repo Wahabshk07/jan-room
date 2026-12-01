@@ -25,7 +25,8 @@ export default function RoomMusicPage() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
-  const [artist, setArtist] = useState("");\n  const [chatDraft, setChatDraft] = useState("");
+  const [artist, setArtist] = useState("");
+  const [chatDraft, setChatDraft] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
