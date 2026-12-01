@@ -17,7 +17,7 @@ type Track = {
 };
 type QueueItem = { id: string; position: number; track: Track; score?: number; voteCount?: number; myVote?: number };
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
 
 const SEARCH_CACHE_TTL = 30_000;
 const searchCache = new Map<string, { expiresAt: number; tracks: Track[] }>();
