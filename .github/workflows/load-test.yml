@@ -34,4 +34,14 @@ jobs:
           BASE_URL: ${{ inputs.base_url }}
           TARGET_RPS: ${{ inputs.target_rps }}
           HOLD_DURATION: ${{ inputs.duration }}
-        run: k6 run tests/load/rooms.k6.js
+          ACCESS_TOKEN: ${{ secrets.LOAD_TEST_ACCESS_TOKEN }}
+          ROOM_ID: ${{ secrets.LOAD_TEST_ROOM_ID }}
+        run: k6 run --summary-export=load-summary.json tests/load/rooms.k6.js
+      - name: Upload load-test summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jam-room-k6-summary
+          path: load-summary.json
+          if-no-files-found: ignore
+          retention-days: 14
