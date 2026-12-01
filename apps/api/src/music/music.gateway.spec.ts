@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { MusicGateway } from './music.gateway';
 
 describe('MusicGateway connection authentication', () => {
@@ -100,7 +100,7 @@ describe('MusicGateway stale playback commands', () => {
     const music = {
       isSessionActive: jest.fn().mockResolvedValue(true),
       canAccessRoom: jest.fn().mockResolvedValue(true),
-      commandPlayback: jest.fn().mockRejectedValue(new (require('@nestjs/common').ConflictException)()),
+      commandPlayback: jest.fn().mockRejectedValue(new ConflictException()),
       getPlayback: jest.fn().mockResolvedValue(latest),
     };
     const gateway = new MusicGateway({} as never, music as never, {} as never);
