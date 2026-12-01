@@ -163,7 +163,8 @@ export class MusicService {
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
     return this.serializable(async tx => {
-      const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true } });
+      const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true }, _count: { _all: true } });
+      if (aggregate._count._all >= 100) throw new BadRequestException('Room queue is full (100 tracks maximum)');
       return tx.roomQueueItem.create({
         data: { roomId, trackId, addedById: userId, position: (aggregate._max.position ?? -1) + 1 },
         include: { track: { select: trackSelect } },
