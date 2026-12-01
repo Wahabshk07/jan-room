@@ -7,6 +7,7 @@ import { MusicStorageService } from './music-storage.service';
 import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
+import { SocialService } from '../social/social.service';
 
 const trackSelect = {
   id: true, provider: true, providerTrackId: true, title: true, artist: true,
@@ -21,6 +22,7 @@ export class MusicService {
     private readonly prisma: PrismaService,
     private readonly storage: MusicStorageService,
     private readonly providers: MusicProviderRegistry,
+    private readonly social: SocialService,
   ) {}
 
   availableProviders() {
@@ -212,7 +214,7 @@ export class MusicService {
         positionMs = 0;
       }
       if (!trackId) {
-        const first = await this.prisma.roomQueueItem.findFirst({ where: { roomId }, orderBy: { position: 'asc' } });
+        const [first] = await this.social.queue(roomId, userId);
         if (!first) throw new BadRequestException('Queue is empty');
         trackId = first.trackId;
       }
@@ -223,7 +225,7 @@ export class MusicService {
       if (dto.positionMs === undefined) throw new BadRequestException('positionMs is required for seek');
       positionMs = dto.positionMs;
     } else if (dto.action === 'NEXT') {
-      const items = await this.prisma.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, take: 100 });
+      const items = await this.social.queue(roomId, userId);
       const index = items.findIndex(item => item.trackId === trackId);
       const next = items[index + 1];
       trackId = next?.trackId ?? null;
