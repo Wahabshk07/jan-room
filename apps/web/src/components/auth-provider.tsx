@@ -14,6 +14,8 @@ type AuthContextValue = {
   setSession: (accessToken: string, user: User) => void;
   refreshAccessToken: () => Promise<string | null>;
   logout: () => Promise<void>;
+  sessionError: string | null;
+  retrySession: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -22,6 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(getAccessToken());
   const [user, setUser] = useState<User | null>(getSessionUser());
   const [loading, setLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -29,17 +32,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(getSessionUser());
     };
     const unsubscribe = subscribeSession(sync);
-    refreshBffSession().finally(() => setLoading(false));
+    refreshBffSession().then(() => setSessionError(null)).catch(() => setSessionError("Your session could not be checked. Check your connection and retry.")).finally(() => setLoading(false));
     return unsubscribe;
   }, []);
 
   const setAuthSession = useCallback((token: string, nextUser: User) => {
+    setSessionError(null);
     publishSession({ accessToken: token, user: nextUser });
   }, []);
 
   const refreshAccessToken = useCallback(async () => {
     const session = await refreshBffSession();
     return session?.accessToken ?? null;
+  }, []);
+
+  const retrySession = useCallback(async () => {
+    setLoading(true);
+    try { await refreshBffSession(); setSessionError(null); }
+    catch { setSessionError("Your session could not be checked. Check your connection and retry."); }
+    finally { setLoading(false); }
   }, []);
 
   const logout = useCallback(async () => {
@@ -51,8 +62,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({
-    accessToken, user, loading, setSession: setAuthSession, refreshAccessToken, logout,
-  }), [accessToken, user, loading, setAuthSession, refreshAccessToken, logout]);
+    accessToken, user, loading, setSession: setAuthSession, refreshAccessToken, logout, sessionError, retrySession,
+  }), [accessToken, user, loading, setAuthSession, refreshAccessToken, logout, sessionError, retrySession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
