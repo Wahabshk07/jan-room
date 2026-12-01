@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -6,11 +7,12 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 export interface AccessTokenPayload {
   sub: string;
   email: string;
+  sid: string;
 }
 
 @Injectable()
 export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(config: ConfigService) {
+  constructor(config: ConfigService, private readonly prisma: PrismaService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -18,7 +20,13 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: AccessTokenPayload) {
-    return { userId: payload.sub, email: payload.email };
+  async validate(payload: AccessTokenPayload) {
+    if (!payload.sub || !payload.sid) throw new UnauthorizedException('Access session is missing');
+    const session = await this.prisma.authSession.findFirst({
+      where: { id: payload.sid, userId: payload.sub, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (!session) throw new UnauthorizedException('Access session is revoked or expired');
+    return { userId: payload.sub, sessionId: session.id, email: payload.email };
   }
 }
