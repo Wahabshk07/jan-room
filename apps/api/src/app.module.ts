@@ -6,6 +6,7 @@ import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { MusicModule } from './music/music.module';
+import { SocialModule } from './social/social.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MusicModule } from './music/music.module';
     HealthModule,
     RoomsModule,
     MusicModule,
+    SocialModule,
   ],
 })
 export class AppModule {}

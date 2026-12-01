@@ -8,6 +8,7 @@ import { isUUID, validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
+import { SocialService } from '../social/social.service';
 
 type AuthenticatedSocket = Socket & { data: { userId?: string; roomIds?: Set<string> } };
 
@@ -18,7 +19,7 @@ type AuthenticatedSocket = Socket & { data: { userId?: string; roomIds?: Set<str
 export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
 
-  constructor(private readonly jwt: JwtService, private readonly music: MusicService) {}
+  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService) {}
 
   async handleConnection(client: AuthenticatedSocket) {
     const token = client.handshake.auth?.token;
@@ -35,12 +36,15 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  private async publishPresence(roomId: string) {
+    const room = `room:${roomId}`;
+    const sockets = await this.server.in(room).fetchSockets();
+    const userIds = [...new Set(sockets.map(socket => socket.data.userId as string | undefined).filter((id): id is string => Boolean(id)))];
+    this.server.to(room).emit('room:presence', { roomId, onlineCount: userIds.length, userIds });
+  }
+
   async handleDisconnect(client: AuthenticatedSocket) {
-    for (const roomId of client.data.roomIds ?? []) {
-      const room = `room:${roomId}`;
-      const sockets = await this.server.in(room).fetchSockets();
-      this.server.to(room).emit('room:presence', { roomId, onlineCount: sockets.length });
-    }
+    for (const roomId of client.data.roomIds ?? []) await this.publishPresence(roomId);
   }
 
   @SubscribeMessage('room:join')
@@ -56,13 +60,13 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       await client.join(`room:${roomId}`);
       client.data.roomIds ??= new Set<string>();
       client.data.roomIds.add(roomId);
-      const sockets = await this.server.in(`room:${roomId}`).fetchSockets();
-      this.server.to(`room:${roomId}`).emit('room:presence', { roomId, onlineCount: sockets.length });
-      const [queue, playback] = await Promise.all([
-        this.music.getQueue(roomId, userId),
+      await this.publishPresence(roomId);
+      const [queue, playback, messages] = await Promise.all([
+        this.social.queue(roomId, userId),
         this.music.getPlayback(roomId, userId),
+        this.social.messages(roomId, userId),
       ]);
-      return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() } } };
+      return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() }, messages } };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
     }
@@ -94,6 +98,20 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  @SubscribeMessage('chat:send')
+  async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {
+    const userId = client.data.userId;
+    const roomId = body?.roomId;
+    if (!userId || typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
+    try {
+      const message = await this.social.sendMessage(roomId, userId, body?.content ?? '');
+      this.server.to(`room:${roomId}`).emit('chat:message', message);
+      return { success: true, data: message };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'MESSAGE_FAILED' };
+    }
+  }
+
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
     const userId = client.data.userId;
@@ -103,7 +121,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     const roomId: string = requestedRoomId;
     try {
-      const queue = await this.music.getQueue(roomId, userId);
+      const queue = await this.social.queue(roomId, userId);
       this.server.to(`room:${roomId}`).emit('queue:state', queue);
       return { success: true };
     } catch {

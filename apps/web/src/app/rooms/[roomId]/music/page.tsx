@@ -3,7 +3,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload, MessageCircle, Send, ThumbsUp } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
@@ -14,7 +14,7 @@ type Track = {
   title: string; artist: string | null; durationMs: number; artworkUrl?: string | null;
   licenseName?: string | null; attribution?: string | null;
 };
-type QueueItem = { id: string; position: number; track: Track };
+type QueueItem = { id: string; position: number; track: Track; score?: number; voteCount?: number; myVote?: number };
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
@@ -26,11 +26,12 @@ export default function RoomMusicPage() {
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
+  const [chatDraft, setChatDraft] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [licenseConfirmed, setLicenseConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { onlineCount, playing, error: liveError, playbackState, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
+  const { onlineCount, playing, error: liveError, playbackState, messages, sendMessage, sendPlayback, notifyQueueChanged } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
   const currentTrack = queue.find(item => item.track.id === playbackState?.trackId)?.track;
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
@@ -51,7 +52,7 @@ export default function RoomMusicPage() {
     try {
       const [library, items] = await Promise.all([
         request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-        request<QueueItem[]>(`rooms/${roomId}/queue`),
+        request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
       ]);
       setTracks(library);
       setQueue(items);
@@ -65,7 +66,7 @@ export default function RoomMusicPage() {
 
     void Promise.all([
       request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-      request<QueueItem[]>(`rooms/${roomId}/queue`),
+      request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
     ]).then(([library, items]) => {
       if (!active) return;
       setTracks(library);
@@ -114,6 +115,22 @@ export default function RoomMusicPage() {
     finally { setBusy(false); }
   }
 
+  async function vote(itemId: string) {
+    try {
+      const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: 1 }) });
+      setQueue(updated);
+      notifyQueueChanged();
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not vote."); }
+  }
+
+  async function sendChat(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = chatDraft.trim();
+    if (!content) return;
+    if (await sendMessage(content)) setChatDraft("");
+    else setError("Could not send message. Check your room connection.");
+  }
+
   async function playback(action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) {
     setBusy(true);
     try {
@@ -146,10 +163,24 @@ export default function RoomMusicPage() {
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><ListMusic size={16} className="text-orange-300"/> Shared queue</h2>
             <div className="mt-4 divide-y divide-white/[.07]">
-              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
+              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<button disabled={busy} onClick={()=>void vote(item.id)} className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:text-orange-300" aria-label={`Vote for ${item.track.title}`}><ThumbsUp size={14}/>{item.score ?? 0}</button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
               {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
             </div>
             <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>
+          </section>
+          <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+            <h2 className="flex items-center gap-2 font-semibold"><MessageCircle size={16} className="text-orange-300"/> Room chat</h2>
+            <div aria-live="polite" className="mt-4 max-h-64 space-y-3 overflow-y-auto">
+              {messages.map(message => <div key={message.id} className="rounded-xl bg-black/20 px-3 py-2">
+                <div className="flex items-center justify-between gap-3"><span className="text-xs font-medium text-orange-200">{message.user.profile?.displayName || "Listener"}</span><time className="text-[10px] text-zinc-600">{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>
+                <p className="mt-1 break-words text-xs leading-5 text-zinc-300">{message.content}</p>
+              </div>)}
+              {!messages.length && <p className="py-4 text-center text-xs text-zinc-500">Say hello to everyone listening.</p>}
+            </div>
+            <form onSubmit={sendChat} className="mt-4 flex gap-2 border-t border-white/[.08] pt-4">
+              <input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength={1000} placeholder="Write a message…" aria-label="Chat message" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs outline-none focus:border-orange-400/50"/>
+              <button disabled={!chatDraft.trim()} aria-label="Send message" className="rounded-xl bg-orange-400 px-3 text-black disabled:opacity-40"><Send size={15}/></button>
+            </form>
           </section>
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><Upload size={16} className="text-orange-300"/> Upload your music</h2>
