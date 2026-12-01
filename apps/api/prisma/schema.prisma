@@ -48,6 +48,8 @@ model User {
   roomInvitesCreated RoomInvite[] @relation("InviteCreator")
   musicUploads MusicTrack[] @relation("MusicUploader")
   queueItemsAdded RoomQueueItem[] @relation("QueueAdder")
+  roomMessages RoomMessage[]
+  queueVotes RoomQueueVote[]
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -96,6 +98,7 @@ model Room {
   members     RoomMember[]
   invites     RoomInvite[]
   queue       RoomQueueItem[]
+  messages    RoomMessage[]
   playback    RoomPlaybackState?
   createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -177,6 +180,7 @@ model RoomQueueItem {
   room        Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
   track       MusicTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
   addedBy     User       @relation("QueueAdder", fields: [addedById], references: [id], onDelete: Cascade)
+  votes       RoomQueueVote[]
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@unique([roomId, position])
@@ -196,4 +200,33 @@ model RoomPlaybackState {
   updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("room_playback_states")
+}
+
+
+model RoomMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  content   String   @db.VarChar(1000)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([roomId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("room_messages")
+}
+
+model RoomQueueVote {
+  id          String        @id @default(uuid()) @db.Uuid
+  queueItemId String        @map("queue_item_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  value       Int           @default(1)
+  queueItem   RoomQueueItem @relation(fields: [queueItemId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([queueItemId, userId])
+  @@index([queueItemId, value])
+  @@map("room_queue_votes")
 }
