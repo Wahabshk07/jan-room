@@ -58,15 +58,15 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       await this.social.throttleRoomJoin(roomId, userId);
       await this.music.canAccessRoom(roomId, userId);
-      await client.join(`room:${roomId}`);
-      client.data.roomIds ??= new Set<string>();
-      client.data.roomIds.add(roomId);
-      await this.publishPresence(roomId);
       const [queue, playback, messages] = await Promise.all([
         this.social.queue(roomId, userId),
         this.music.getPlayback(roomId, userId),
         this.social.messages(roomId, userId),
       ]);
+      await client.join(`room:${roomId}`);
+      client.data.roomIds ??= new Set<string>();
+      client.data.roomIds.add(roomId);
+      await this.publishPresence(roomId);
       return { success: true, data: { queue, playback: { ...playback, serverNow: Date.now() }, messages } };
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
@@ -97,7 +97,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return { success: true, data: synchronized };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Playback command failed';
-      return { success: false, error: message };
+      return { success: false, error: 'PLAYBACK_COMMAND_FAILED' };
     }
   }
 
