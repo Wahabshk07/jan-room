@@ -38,3 +38,36 @@ describe('SocialService', () => {
     expect(prisma.roomQueueVote.upsert).not.toHaveBeenCalled();
   });
 });
+
+describe('SocialService stable message pagination', () => {
+  it('uses the timestamp and id as a deterministic compound cursor', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn().mockResolvedValue([]) },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await service.messages('room-id', 'user-id', '2026-12-01T10:00:00.000Z', '123e4567-e89b-42d3-a456-426614174000');
+
+    expect((service as any).prisma.roomMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        roomId: 'room-id',
+        OR: [
+          { createdAt: { lt: new Date('2026-12-01T10:00:00.000Z') } },
+          { createdAt: new Date('2026-12-01T10:00:00.000Z'), id: { lt: '123e4567-e89b-42d3-a456-426614174000' } },
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+    }));
+  });
+
+  it('rejects malformed message ids in a compound cursor', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn() },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await expect(service.messages('room-id', 'user-id', '2026-12-01T10:00:00.000Z', 'not-a-uuid'))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+});
