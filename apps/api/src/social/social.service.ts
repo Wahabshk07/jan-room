@@ -87,7 +87,19 @@ export class SocialService {
   }
 
   async throttleRoomJoin(roomId: string, userId: string) {
-    await this.limiter.consume(`room-join:${roomId}:${userId}`, 20, 60_000);
+    await this.limiter.consume(`room-join:${userId}`, 20, 60_000);
+  }
+
+  async throttleMusicSearch(userId: string) {
+    await this.limiter.consume(`music-search:${userId}`, 20, 60_000);
+  }
+
+  async throttleQueueWrite(roomId: string, userId: string) {
+    await this.limiter.consume(`queue-write:${roomId}:${userId}`, 20, 60_000);
+  }
+
+  async throttleUpload(userId: string) {
+    await this.limiter.consume(`music-upload:${userId}`, 5, 60 * 60_000);
   }
 
   async throttlePlayback(roomId: string, userId: string) {
