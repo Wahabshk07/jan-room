@@ -66,7 +66,8 @@ export class MusicController {
   }
 
   @Get('rooms/:roomId/queue')
-  queue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+  async queue(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+    await this.social.throttleQueueRead(roomId, req.user.userId);
     return this.music.getQueue(roomId, req.user.userId);
   }
 
@@ -83,12 +84,14 @@ export class MusicController {
   }
 
   @Get('rooms/:roomId/playback')
-  playback(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+  async playback(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest) {
+    await this.social.throttlePlaybackRead(roomId, req.user.userId);
     return this.music.getPlayback(roomId, req.user.userId);
   }
 
   @Post('rooms/:roomId/playback')
-  command(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: PlaybackCommandDto) {
+  async command(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Body() dto: PlaybackCommandDto) {
+    await this.social.throttlePlayback(roomId, req.user.userId);
     return this.music.commandPlayback(roomId, req.user.userId, dto);
   }
 }
