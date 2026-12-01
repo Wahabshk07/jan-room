@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import { refreshSession } from "@/lib/auth-session";
+import { authenticatedFetch, refreshSession } from "@/lib/auth-session";
 
 export type RoomPlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
@@ -59,9 +59,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
       ? (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
     if (trackRef.current !== state.trackId || !audioRef.current) {
-      const response = await fetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
-        headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
-      });
+      const response = await authenticatedFetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
+        cache: "no-store", credentials: "omit",
+      }, accessToken);
       if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
       if (!response.ok) {
         setError("This track does not have a direct audio asset or requires its provider's official player.");
