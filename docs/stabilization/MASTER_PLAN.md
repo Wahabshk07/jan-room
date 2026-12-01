@@ -40,11 +40,12 @@ Exit: revoked/disabled users and unauthorized members cannot perform protected a
 Exit: room, membership, invitation and capacity invariants survive concurrency.
 
 ### Phase 3 — Playback engine
-- [ ] Make state transitions atomic and serialize or compare-and-swap concurrent commands.
-- [ ] Define allowed transitions and host/member permissions.
-- [ ] Prevent duplicate NEXT/track-ended progression.
+Status: implementation in progress; automated CI and runtime verification are still required.
+- [ ] Make state transitions atomic and serialize or compare-and-swap concurrent commands. (Serializable transaction + expectedVersion guard implemented; concurrency test pending.)
+- [x] Define host-only playback command permissions.
+- [x] Prevent duplicate NEXT/track-ended progression with expectedVersion checks on native audio and YouTube completion.
 - [ ] Verify seek, pause/resume, late join, reconnect, stale async fetch and restart recovery.
-- [ ] Test version monotonicity and convergence across clients.
+- [ ] Test version monotonicity and convergence across clients, including concurrent database-backed commands.
 Exit: one authoritative state and deterministic transitions under concurrency.
 
 ### Phase 4 — Queue and voting
@@ -90,3 +91,5 @@ Exit: no open P0/P1 issue, CI green, rollback tested and release checklist signe
 ## Change log
 - Initial baseline: main branch inspected for package scripts, CI workflow, Prisma schema, room service, music service, social service, auth service and music gateway.
 - First hardening change: protected socket playback, chat and queue-refresh events now re-check persisted room membership rather than trusting the socket's cached joined-room set. Regression tests and runtime verification are still required.
+
+- Phase 3 implementation branch: playback commands now require `expectedVersion`; stale commands are rejected and the latest persisted snapshot is returned to the initiating socket client. Native audio and YouTube track-ended events send versioned NEXT commands. DTO, service and gateway regression tests were added; CI/runtime verification is pending.
