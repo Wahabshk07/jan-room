@@ -1,0 +1,79 @@
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Staging or dedicated load-test API origin
+        required: true
+        type: string
+      profile:
+        description: Select a conservative load profile
+        required: true
+        default: smoke
+        type: choice
+        options:
+          - smoke
+          - baseline
+          - stress
+      target_rps:
+        description: Optional override (1-500 RPS); leave empty to use profile default
+        required: false
+        type: string
+      duration:
+        description: Time to hold the target rate
+        required: true
+        default: "2m"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jam-room-load-test
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    name: Grafana k6 API load test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Validate load-test inputs
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          TARGET_RPS: ${{ inputs.target_rps }}
+        run: |
+          case "$BASE_URL" in
+            https://*) ;;
+            http://localhost*|http://127.0.0.1*) ;;
+            *) echo "Use HTTPS for remote environments." >&2; exit 1 ;;
+          esac
+          if [ -n "$TARGET_RPS" ]; then
+            case "$TARGET_RPS" in
+              *[!0-9]*|'') echo "TARGET_RPS must be an integer." >&2; exit 1 ;;
+            esac
+            if [ "$TARGET_RPS" -lt 1 ] || [ "$TARGET_RPS" -gt 500 ]; then
+              echo "TARGET_RPS must be between 1 and 500." >&2
+              exit 1
+            fi
+          fi
+      - name: Run room discovery load profile
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          PROFILE: ${{ inputs.profile }}
+          TARGET_RPS: ${{ inputs.target_rps }}
+          HOLD_DURATION: ${{ inputs.duration }}
+          ACCESS_TOKEN: ${{ secrets.LOAD_TEST_ACCESS_TOKEN }}
+          ROOM_ID: ${{ secrets.LOAD_TEST_ROOM_ID }}
+        run: k6 run --summary-export=load-summary.json tests/load/rooms.k6.js
+      - name: Upload load-test summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jam-room-k6-summary
+          path: load-summary.json
+          if-no-files-found: ignore
+          retention-days: 14

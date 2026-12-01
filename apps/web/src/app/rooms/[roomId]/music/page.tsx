@@ -3,7 +3,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload, MessageCircle, Send, ThumbsUp } from "lucide-react";
+import { ArrowLeft, Disc3, ListMusic, Music2, Pause, Play, Plus, Search, Trash2, Upload, MessageCircle, Send, ThumbsUp, ThumbsDown } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
@@ -18,12 +18,17 @@ type QueueItem = { id: string; position: number; track: Track; score?: number; v
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+const SEARCH_CACHE_TTL = 30_000;
+const searchCache = new Map<string, { expiresAt: number; tracks: Track[] }>();
+const pendingSearches = new Map<string, Promise<Track[]>>();
+
 export default function RoomMusicPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { accessToken, loading } = useAuth();
   const [tracks, setTracks] = useState<Track[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [chatDraft, setChatDraft] = useState("");
@@ -47,37 +52,47 @@ export default function RoomMusicPage() {
     return body as T;
   }, [accessToken]);
 
-  const load = useCallback(async () => {
-    if (!accessToken) return;
+  const fetchTracks = useCallback((search: string) => {
+    if (!accessToken) return Promise.resolve([] as Track[]);
+    const key = `${accessToken}:${search.trim().toLowerCase()}`;
+    const cached = searchCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.tracks);
+    const pending = pendingSearches.get(key);
+    if (pending) return pending;
+
+    const requestPromise = request<Track[]>(`music/tracks?q=${encodeURIComponent(search)}&limit=50`)
+      .then(result => {
+        searchCache.set(key, { tracks: result, expiresAt: Date.now() + SEARCH_CACHE_TTL });
+        if (searchCache.size > 100) searchCache.delete(searchCache.keys().next().value!);
+        return result;
+      })
+      .finally(() => pendingSearches.delete(key));
+    pendingSearches.set(key, requestPromise);
+    return requestPromise;
+  }, [accessToken, request]);
+
+  const loadTracks = useCallback(async (search = debouncedQuery) => {
     try {
-      const [library, items] = await Promise.all([
-        request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-        request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
-      ]);
-      setTracks(library);
-      setQueue(items);
+      setTracks(await fetchTracks(search));
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load music."); }
-  }, [accessToken, query, request, roomId]);
+  }, [debouncedQuery, fetchTracks]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     if (loading || !accessToken) return;
     let active = true;
-
-    void Promise.all([
-      request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-      request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
-    ]).then(([library, items]) => {
-      if (!active) return;
-      setTracks(library);
-      setQueue(items);
-      setError("");
+    void fetchTracks(debouncedQuery).then(items => {
+      if (active) { setTracks(items); setError(""); }
     }).catch((e: unknown) => {
       if (active) setError(e instanceof Error ? e.message : "Could not load music.");
     });
-
     return () => { active = false; };
-  }, [accessToken, loading, query, request, roomId]);
+  }, [accessToken, debouncedQuery, fetchTracks, loading]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +108,8 @@ export default function RoomMusicPage() {
       setFile(null); setTitle(""); setArtist(""); setLicenseConfirmed(false);
       const input = document.getElementById("audio-upload") as HTMLInputElement | null;
       if (input) input.value = "";
-      await load();
+      searchCache.clear();
+      await loadTracks(debouncedQuery);
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
@@ -101,23 +117,27 @@ export default function RoomMusicPage() {
   async function add(trackId: string) {
     setBusy(true);
     try {
-      await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      const added = await request<QueueItem>(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
+      setQueue(current => [...current.filter(item => item.id !== added.id), added].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.position - b.position));
       notifyQueueChanged();
-      await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
     finally { setBusy(false); }
   }
 
   async function remove(itemId: string) {
     setBusy(true);
-    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); notifyQueueChanged(); await load(); }
+    try {
+      await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" });
+      setQueue(current => current.filter(item => item.id !== itemId));
+      notifyQueueChanged();
+    }
     catch (e) { setError(e instanceof Error ? e.message : "Could not remove track."); }
     finally { setBusy(false); }
   }
 
-  async function vote(itemId: string) {
+  async function vote(itemId: string, value: 1 | -1) {
     try {
-      const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: 1 }) });
+      const updated = await request<QueueItem[]>(`rooms/${roomId}/queue/${itemId}/vote`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
       setQueue(updated);
       notifyQueueChanged();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not vote."); }
@@ -163,7 +183,7 @@ export default function RoomMusicPage() {
           <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
             <h2 className="flex items-center gap-2 font-semibold"><ListMusic size={16} className="text-orange-300"/> Shared queue</h2>
             <div className="mt-4 divide-y divide-white/[.07]">
-              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<button disabled={busy} onClick={()=>void vote(item.id)} className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs text-zinc-400 hover:text-orange-300" aria-label={`Vote for ${item.track.title}`}><ThumbsUp size={14}/>{item.score ?? 0}</button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
+              {queue.map((item,index)=><div key={item.id} className="flex items-center gap-3 py-3"><span className="w-5 text-xs text-zinc-600">{index+1}</span><div className="min-w-0 flex-1"><p className="truncate text-sm">{item.track.title}</p><p className="mt-1 truncate text-xs text-zinc-500">{item.track.artist ?? item.track.provider}</p></div>{item.track.provider === "SPOTIFY" ? <a href={`https://open.spotify.com/track/${item.track.providerTrackId}`} target="_blank" rel="noreferrer" className="text-xs text-emerald-300">Open Spotify</a> : <button disabled={busy} onClick={()=>void playback("PLAY",item.track.id)} className="rounded-lg p-2 text-orange-300 hover:bg-white/5" aria-label={`Play ${item.track.title}`}><Play size={15}/></button>}<span className="text-xs tabular-nums text-zinc-400">{item.score ?? 0}</span><button disabled={busy} onClick={()=>void vote(item.id, item.myVote === 1 ? -1 : 1)} className={`rounded-lg p-2 ${item.myVote === 1 ? "text-orange-300" : "text-zinc-500 hover:text-orange-300"}`} aria-label={`Upvote ${item.track.title}`} aria-pressed={item.myVote === 1}><ThumbsUp size={14}/></button><button disabled={busy} onClick={()=>void vote(item.id, item.myVote === -1 ? 1 : -1)} className={`rounded-lg p-2 ${item.myVote === -1 ? "text-red-300" : "text-zinc-500 hover:text-red-300"}`} aria-label={`Downvote ${item.track.title}`} aria-pressed={item.myVote === -1}><ThumbsDown size={14}/></button><button disabled={busy} onClick={()=>void remove(item.id)} className="rounded-lg p-2 text-zinc-500 hover:text-red-300" aria-label={`Remove ${item.track.title}`}><Trash2 size={15}/></button></div>)}
               {!queue.length && <p className="py-8 text-center text-sm text-zinc-500">Your queue is empty.</p>}
             </div>
             <div className="mt-4 flex gap-2 border-t border-white/[.08] pt-4"><button disabled={busy||!queue.length} onClick={()=>void playback(playing?"PAUSE":"PLAY")} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#fe6603] px-4 py-3 text-sm font-semibold text-black disabled:opacity-40">{playing?<Pause size={15}/>:<Play size={15}/>} {playing?"Pause":"Play queue"}</button><button disabled={busy||!queue.length} onClick={()=>void playback("NEXT")} className="rounded-xl border border-white/10 px-4 text-sm hover:bg-white/5 disabled:opacity-40">Next</button></div>

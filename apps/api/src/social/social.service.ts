@@ -1,10 +1,11 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, RoomMemberRole } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { RedisRateLimiter } from './redis-rate-limiter.service';
 
 @Injectable()
 export class SocialService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly limiter: RedisRateLimiter) {}
 
   private async requireMember(roomId: string, userId: string) {
     const member = await this.prisma.roomMember.findUnique({
@@ -17,6 +18,8 @@ export class SocialService {
 
   async messages(roomId: string, userId: string, before?: string) {
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
+    if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
     const items = await this.prisma.roomMessage.findMany({
       where: { roomId, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
       take: 50, orderBy: { createdAt: 'desc' },
@@ -27,7 +30,9 @@ export class SocialService {
 
   async sendMessage(roomId: string, userId: string, content: string) {
     await this.requireMember(roomId, userId);
-    const message = content?.trim();
+    await this.limiter.consume(`chat:${roomId}:${userId}`, 8, 10_000);
+    if (typeof content !== 'string') throw new BadRequestException('Message must be text');
+    const message = content.trim();
     if (!message || message.length > 1000) throw new BadRequestException('Message must contain 1–1000 characters');
     return this.prisma.roomMessage.create({
       data: { roomId, userId, content: message },
@@ -37,6 +42,7 @@ export class SocialService {
 
   async vote(roomId: string, itemId: string, userId: string, value: number) {
     await this.requireMember(roomId, userId);
+    await this.limiter.consume(`vote:${roomId}:${userId}`, 30, 60_000);
     if (value !== 1 && value !== -1) throw new BadRequestException('Vote must be 1 or -1');
     const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
     if (!item) throw new NotFoundException('Queue item not found');
@@ -50,22 +56,70 @@ export class SocialService {
 
   async queue(roomId: string, userId: string) {
     await this.requireMember(roomId, userId);
-    const items = await this.prisma.roomQueueItem.findMany({
-      where: { roomId },
-      include: {
-        track: { select: { id: true, provider: true, providerTrackId: true, title: true, artist: true, durationMs: true, artworkUrl: true } },
-        addedBy: { select: { id: true, profile: { select: { displayName: true } } } },
-        votes: { select: { userId: true, value: true } },
-      },
-    });
-    return items.map(({ votes, ...item }) => ({
-      ...item, score: votes.reduce((sum, vote) => sum + vote.value, 0),
-      voteCount: votes.length, myVote: votes.find(vote => vote.userId === userId)?.value ?? 0,
+    await this.limiter.consume(`queue:${roomId}:${userId}`, 60, 60_000);
+    const [items, totals, mine] = await Promise.all([
+      this.prisma.roomQueueItem.findMany({
+        where: { roomId },
+        include: {
+          track: { select: { id: true, provider: true, providerTrackId: true, title: true, artist: true, durationMs: true, artworkUrl: true } },
+          addedBy: { select: { id: true, profile: { select: { displayName: true } } } },
+        },
+      }),
+      this.prisma.roomQueueVote.groupBy({
+        by: ['queueItemId'],
+        where: { queueItem: { is: { roomId } } },
+        _sum: { value: true },
+        _count: { _all: true },
+      }),
+      this.prisma.roomQueueVote.findMany({
+        where: { userId, queueItem: { is: { roomId } } },
+        select: { queueItemId: true, value: true },
+      }),
+    ]);
+    const scores = new Map(totals.map(row => [row.queueItemId, { score: row._sum.value ?? 0, voteCount: row._count._all }]));
+    const myVotes = new Map(mine.map(vote => [vote.queueItemId, vote.value]));
+    return items.map(item => ({
+      ...item,
+      score: scores.get(item.id)?.score ?? 0,
+      voteCount: scores.get(item.id)?.voteCount ?? 0,
+      myVote: myVotes.get(item.id) ?? 0,
     })).sort((a, b) => b.score - a.score || a.position - b.position);
+  }
+
+  async throttleRoomJoin(userId: string) {
+    await this.limiter.consume(`room-join:${userId}`, 20, 60_000);
+  }
+
+  async throttleMusicSearch(userId: string) {
+    await this.limiter.consume(`music-search:${userId}`, 20, 60_000);
+  }
+
+  async throttleQueueWrite(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    await this.limiter.consume(`queue-write:${roomId}:${userId}`, 20, 60_000);
+  }
+
+  async throttleUpload(userId: string) {
+    await this.limiter.consume(`music-upload:${userId}`, 5, 60 * 60_000);
+  }
+
+  async throttleQueueRead(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    await this.limiter.consume(`queue-read:${roomId}:${userId}`, 60, 60_000);
+  }
+
+  async throttlePlaybackRead(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    await this.limiter.consume(`playback-read:${roomId}:${userId}`, 60, 60_000);
+  }
+
+  async throttlePlayback(roomId: string, userId: string) {
+    await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
   async moveQueueItem(roomId: string, itemId: string, userId: string, direction: 'UP' | 'DOWN') {
     const member = await this.requireMember(roomId, userId);
+    await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
     return this.prisma.$transaction(async tx => {
       const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });

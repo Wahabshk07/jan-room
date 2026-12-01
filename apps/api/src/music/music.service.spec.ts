@@ -29,7 +29,7 @@ describe('MusicService audio validation', () => {
 describe('MusicService playback authorization', () => {
   it('rejects playback commands from non-host members before changing state', async () => {
     const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
-    const service = new MusicService(prisma as never, {} as never, {} as never);
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY' }))
       .rejects.toThrow(ForbiddenException);
     expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
@@ -40,7 +40,7 @@ describe('MusicService playback authorization', () => {
 describe('MusicService external provider queue access', () => {
   it('allows embeddable YouTube tracks in a room queue', async () => {
     const tx = { roomQueueItem: {
-      aggregate: jest.fn().mockResolvedValue({ _max: { position: null } }),
+      aggregate: jest.fn().mockResolvedValue({ _max: { position: null }, _count: { _all: 0 } }),
       create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
     } };
     const prisma = {
@@ -48,7 +48,7 @@ describe('MusicService external provider queue access', () => {
       musicTrack: { findFirst: jest.fn().mockResolvedValue({ id: 'youtube-track' }) },
       $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
     };
-    const service = new MusicService(prisma as never, {} as never, {} as never);
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
     await service.addQueueItem('room-id', 'member-id', 'youtube-track');
     expect(prisma.musicTrack.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ OR: expect.arrayContaining([
