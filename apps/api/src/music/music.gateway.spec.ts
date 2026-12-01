@@ -103,7 +103,8 @@ describe('MusicGateway stale playback commands', () => {
       commandPlayback: jest.fn().mockRejectedValue(new ConflictException()),
       getPlayback: jest.fn().mockResolvedValue(latest),
     };
-    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const social = { throttlePlayback: jest.fn().mockResolvedValue(undefined) };
+    const gateway = new MusicGateway({} as never, music as never, social as never);
     const client = {
       data: { userId: 'host-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000, roomIds: new Set(['room-id']) },
       disconnect: jest.fn(),
