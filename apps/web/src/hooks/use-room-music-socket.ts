@@ -108,13 +108,32 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         void sync(ack.data.playback);
       });
     });
+    let renewingSocket = false;
+    const renewSocketAuth = async () => {
+      if (renewingSocket) return;
+      renewingSocket = true;
+      try {
+        const session = await refreshSession();
+        if (!session) {
+          setError("Your session has expired. Please sign in again.");
+          return;
+        }
+        socket.auth = { token: session.accessToken };
+        socket.disconnect();
+        socket.connect();
+        setError("");
+      } finally {
+        renewingSocket = false;
+      }
+    };
     socket.on("disconnect", (reason) => {
       setConnected(false);
-      if (reason === "io server disconnect") void refreshSession();
+      if (reason === "io server disconnect") void renewSocketAuth();
     });
     socket.on("connect_error", (cause) => {
+      setConnected(false);
       setError("Live connection interrupted. Reconnecting…");
-      if (/auth|token|unauthor/i.test(cause.message)) void refreshSession();
+      if (/auth|token|unauthor/i.test(cause.message)) void renewSocketAuth();
     });
     socket.on("queue:state", publishQueue);
     socket.on("chat:message", (message: RoomChatMessage) => setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message].slice(-100)));
