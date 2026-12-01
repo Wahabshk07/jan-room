@@ -197,7 +197,7 @@ export class RoomsService {
   }
 
   async leave(roomId: string, userId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.serializable(async (tx) => {
       const member = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } } });
       if (!member) throw new NotFoundException('Membership not found');
       if (member.role === RoomMemberRole.HOST) throw new ConflictException('The host must transfer ownership or delete the room before leaving');
