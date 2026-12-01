@@ -124,18 +124,31 @@ export class SocialService {
     await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
+  private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034' || attempt === 2) throw error;
+      }
+    }
+    throw new Error('Serializable transaction retry limit reached');
+  }
+
   async moveQueueItem(roomId: string, itemId: string, userId: string, direction: 'UP' | 'DOWN') {
     const member = await this.requireMember(roomId, userId);
     await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
-    return this.prisma.$transaction(async tx => {
+    return this.serializable(async tx => {
+      const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (currentMember?.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can reorder the queue');
       const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
       const index = items.findIndex(item => item.id === itemId);
-      const target = items[index + (direction === 'UP' ? -1 : 1)];
       if (index < 0) throw new NotFoundException('Queue item not found');
+      const target = items[index + (direction === 'UP' ? -1 : 1)];
       if (!target) return items;
       const current = items[index];
-      const temporary = -1;
+      const temporary = Math.min(-1, ...items.map(item => item.position)) - 1;
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: temporary } });
       await tx.roomQueueItem.update({ where: { id: target.id }, data: { position: current.position } });
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: target.position } });
