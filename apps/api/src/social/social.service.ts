@@ -103,6 +103,16 @@ export class SocialService {
     await this.limiter.consume(`music-upload:${userId}`, 5, 60 * 60_000);
   }
 
+  async throttleQueueRead(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    await this.limiter.consume(`queue-read:${roomId}:${userId}`, 60, 60_000);
+  }
+
+  async throttlePlaybackRead(roomId: string, userId: string) {
+    await this.requireMember(roomId, userId);
+    await this.limiter.consume(`playback-read:${roomId}:${userId}`, 60, 60_000);
+  }
+
   async throttlePlayback(roomId: string, userId: string) {
     await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
