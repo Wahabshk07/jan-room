@@ -39,7 +39,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private async publishPresence(roomId: string) {
     const room = `room:${roomId}`;
     const sockets = await this.server.in(room).fetchSockets();
-    const userIds = [...new Set(sockets.map(socket => (socket as AuthenticatedSocket).data.userId).filter((id): id is string => Boolean(id)))];
+    const userIds = [...new Set(sockets.map(socket => socket.data.userId as string | undefined).filter((id): id is string => Boolean(id)))];
     this.server.to(room).emit('room:presence', { roomId, onlineCount: userIds.length, userIds });
   }
 
