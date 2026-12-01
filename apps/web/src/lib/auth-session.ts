@@ -42,7 +42,7 @@ export function refreshSession(): Promise<AuthSession | null> {
       if (!session.accessToken || !session.user) throw new Error("Invalid session response");
       setSession(session);
       return session;
-    }).catch(() => null).finally(() => { refreshInFlight = null; });
+    }).finally(() => { refreshInFlight = null; });
   }
   return refreshInFlight;
 }
