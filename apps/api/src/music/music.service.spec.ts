@@ -20,6 +20,13 @@ describe('MusicService audio validation', () => {
     expect(detect(Buffer.from('fLaCpayload'))).toEqual({ extension: 'flac', mime: 'audio/flac' });
   });
 
+  it('rejects MP4 video brands instead of treating every ISO media file as audio', () => {
+    const buffer = Buffer.alloc(12);
+    buffer.write('ftyp', 4);
+    buffer.write('isom', 8);
+    expect(detect(buffer)).toBeNull();
+  });
+
   it('rejects files with a renamed audio extension but invalid content', () => {
     expect(detect(Buffer.from('<script>alert(1)</script>'))).toBeNull();
   });
