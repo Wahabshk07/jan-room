@@ -238,12 +238,24 @@ export class MusicService {
         }
         status = PlaybackStatus.PLAYING;
       } else if (dto.action === 'PAUSE') {
+        if (!trackId || status !== PlaybackStatus.PLAYING) {
+          throw new BadRequestException('Only an active track can be paused');
+        }
         status = PlaybackStatus.PAUSED;
       } else if (dto.action === 'STOP') {
         status = PlaybackStatus.STOPPED;
         positionMs = 0;
       } else if (dto.action === 'SEEK') {
+        if (!trackId) throw new BadRequestException('No track is currently selected');
         if (dto.positionMs === undefined) throw new BadRequestException('positionMs is required for seek');
+        const track = await tx.musicTrack.findUnique({
+          where: { id: trackId },
+          select: { durationMs: true },
+        });
+        if (!track) throw new NotFoundException('Current track not found');
+        if (track.durationMs > 0 && dto.positionMs > track.durationMs) {
+          throw new BadRequestException('Seek position exceeds the track duration');
+        }
         positionMs = dto.positionMs;
       } else if (dto.action === 'NEXT') {
         const items = await tx.roomQueueItem.findMany({
