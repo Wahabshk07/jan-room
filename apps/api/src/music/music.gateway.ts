@@ -3,6 +3,7 @@ import {
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { isUUID, validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
@@ -49,9 +50,10 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       await this.music.canAccessRoom(roomId, userId);
       return true;
-    } catch {
-      // Remove revoked members from the Socket.IO room so they cannot receive
-      // broadcasts even if they never send another protected event.
+    } catch (error) {
+      // Only a confirmed authorization failure should evict the socket.
+      // Infrastructure failures must deny this operation without corrupting presence.
+      if (!(error instanceof ForbiddenException) && !(error instanceof NotFoundException)) return false;
       client.data.roomIds?.delete(roomId);
       await client.leave(`room:${roomId}`);
       await this.publishPresence(roomId);
