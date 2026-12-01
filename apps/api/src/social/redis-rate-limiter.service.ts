@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, ServiceUnavailableException, TooManyRequestsException } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, ServiceUnavailableException, HttpException, HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -27,7 +27,7 @@ export class RedisRateLimiter implements OnModuleDestroy {
     } catch {
       throw new ServiceUnavailableException('Rate limiting is temporarily unavailable');
     }
-    if (count > limit) throw new TooManyRequestsException('Too many requests. Please slow down.');
+    if (count > limit) throw new HttpException('Too many requests. Please slow down.', HttpStatus.TOO_MANY_REQUESTS);
   }
 
   async onModuleDestroy() {
