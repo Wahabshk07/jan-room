@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
+import { refreshSession } from "@/lib/auth-session";
 
 export type RoomPlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
@@ -107,8 +108,14 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         void sync(ack.data.playback);
       });
     });
-    socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
+    socket.on("disconnect", (reason) => {
+      setConnected(false);
+      if (reason === "io server disconnect") void refreshSession();
+    });
+    socket.on("connect_error", (cause) => {
+      setError("Live connection interrupted. Reconnecting…");
+      if (/auth|token|unauthor/i.test(cause.message)) void refreshSession();
+    });
     socket.on("queue:state", publishQueue);
     socket.on("chat:message", (message: RoomChatMessage) => setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message].slice(-100)));
     socket.on("playback:state", (state: RoomPlaybackState) => { void sync(state); });
