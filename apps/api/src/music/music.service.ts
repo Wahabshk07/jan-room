@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ForbiddenException, Injectable, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException,
 } from '@nestjs/common';
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -208,6 +208,9 @@ export class MusicService {
 
     return this.serializable(async tx => {
       const current = await tx.roomPlaybackState.findUnique({ where: { roomId } });
+      if ((current?.version ?? 0) !== dto.expectedVersion) {
+        throw new ConflictException('Playback state changed. Sync the latest state before retrying.');
+      }
       const now = new Date();
       const elapsed = current?.status === PlaybackStatus.PLAYING
         ? Math.max(0, now.getTime() - current.anchorAt.getTime()) * current.playbackRate
