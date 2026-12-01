@@ -1,0 +1,37 @@
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Public API origin, e.g. https://api.example.com (use staging first)
+        required: true
+        type: string
+      target_rps:
+        description: Target request arrival rate
+        required: true
+        default: "25"
+        type: string
+      duration:
+        description: Time to hold the target rate
+        required: true
+        default: "2m"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: Grafana k6 API load test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: Run room discovery load profile
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          TARGET_RPS: ${{ inputs.target_rps }}
+          HOLD_DURATION: ${{ inputs.duration }}
+        run: k6 run tests/load/rooms.k6.js
