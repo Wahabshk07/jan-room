@@ -9,9 +9,10 @@ import { RoyaltyFreeAdapter } from './royalty-free.adapter';
 import { UploadAdapter } from './upload.adapter';
 import { SpotifyAdapter, YouTubeAdapter } from './external-music.adapters';
 import { MusicGateway } from './music.gateway';
+import { SocialModule } from '../social/social.module';
 
 @Module({
-  imports: [JwtModule.registerAsync({
+  imports: [SocialModule, JwtModule.registerAsync({
     inject: [ConfigService],
     useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_ACCESS_SECRET') }),
   })],
