@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
+import { authenticatedFetch, refreshSession } from "@/lib/auth-session";
 
 export type RoomPlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
@@ -58,9 +59,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
       ? (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
     if (trackRef.current !== state.trackId || !audioRef.current) {
-      const response = await fetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
-        headers: { Authorization: "Bearer " + accessToken }, cache: "no-store",
-      });
+      const response = await authenticatedFetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
+        cache: "no-store", credentials: "omit",
+      }, accessToken);
       if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
       if (!response.ok) {
         setError("This track does not have a direct audio asset or requires its provider's official player.");
@@ -97,6 +98,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socketRef.current = socket;
     socket.on("connect", () => {
       setConnected(true);
+      setError("");
       socket.emit("room:join", { roomId }, (ack: JoinAck) => {
         if (!ack?.success || !ack.data) {
           setError("You do not have access to this room's live session.");
@@ -107,8 +109,32 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         void sync(ack.data.playback);
       });
     });
-    socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", () => setError("Live connection interrupted. Reconnecting…"));
+    let renewingSocket = false;
+    const renewSocketAuth = async () => {
+      if (renewingSocket) return;
+      renewingSocket = true;
+      try {
+        const session = await refreshSession();
+        if (!session) {
+          setError("Your session has expired. Please sign in again.");
+          return;
+        }
+        setError("");
+      } catch {
+        setError("Session refresh is temporarily unavailable. The live room will retry when the connection returns.");
+      } finally {
+        renewingSocket = false;
+      }
+    };
+    socket.on("disconnect", (reason) => {
+      setConnected(false);
+      if (reason === "io server disconnect") void renewSocketAuth();
+    });
+    socket.on("connect_error", (cause) => {
+      setConnected(false);
+      setError("Live connection interrupted. Reconnecting…");
+      if (/auth|token|unauthor/i.test(cause.message)) void renewSocketAuth();
+    });
     socket.on("queue:state", publishQueue);
     socket.on("chat:message", (message: RoomChatMessage) => setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message].slice(-100)));
     socket.on("playback:state", (state: RoomPlaybackState) => { void sync(state); });

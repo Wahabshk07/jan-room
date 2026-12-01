@@ -29,4 +29,8 @@ test("room host can upload audio and add it to the shared queue", async ({ page 
   await expect(page.getByText("Playwright sample track")).toBeVisible();
   await page.getByRole("button", { name: "Add Playwright sample track to queue" }).click();
   await expect(page.getByText("Playwright sample track").nth(1)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Room music" })).toBeVisible();
+  await expect(page.getByText("Playwright sample track").nth(1)).toBeVisible();
 });

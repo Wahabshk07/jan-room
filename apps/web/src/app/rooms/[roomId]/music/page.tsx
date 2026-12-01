@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/components/auth-provider";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
 import { YouTubeRoomPlayer } from "@/components/youtube-room-player";
+import { authenticatedFetch } from "@/lib/auth-session";
 
 type Track = {
   id: string; provider: string; providerTrackId: string | null;
@@ -16,7 +17,7 @@ type Track = {
 };
 type QueueItem = { id: string; position: number; track: Track; score?: number; voteCount?: number; myVote?: number };
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
 
 const SEARCH_CACHE_TTL = 30_000;
 const searchCache = new Map<string, { expiresAt: number; tracks: Track[] }>();
@@ -41,12 +42,12 @@ export default function RoomMusicPage() {
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     if (!accessToken) throw new Error("Please sign in to use the room music library.");
-    const response = await fetch(`${API}/api/v1/${path}`, {
+    const response = await authenticatedFetch(`${API}/api/v1/${path}`, {
       ...init,
       headers: { Authorization: `Bearer ${accessToken}`, ...(init.headers ?? {}) },
-      credentials: "include",
+      credentials: "omit",
       cache: "no-store",
-    });
+    }, accessToken);
     const body = await response.json().catch(() => null);
     if (!response.ok) throw new Error(body?.message ?? "The request could not be completed.");
     return body as T;

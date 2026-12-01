@@ -1,3 +1,5 @@
+import { authenticatedFetch } from "@/lib/auth-session";
+
 export type Room = {
   id: string;
   name: string;
@@ -16,16 +18,15 @@ export async function roomsRequest<T>(
   accessToken?: string | null,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`${API_URL}/api/v1/rooms${path}`, {
+  const response = await authenticatedFetch(`${API_URL}/api/v1/rooms${path}`, {
     ...init,
     headers: {
       ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init.headers,
     },
-    credentials: "include",
+    credentials: "omit",
     cache: "no-store",
-  });
+  }, accessToken);
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const message = Array.isArray(body?.message) ? body.message.join(" ") : body?.message;
