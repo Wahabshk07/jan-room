@@ -86,7 +86,7 @@ export class SocialService {
     })).sort((a, b) => b.score - a.score || a.position - b.position);
   }
 
-  async throttleRoomJoin(roomId: string, userId: string) {
+  async throttleRoomJoin(userId: string) {
     await this.limiter.consume(`room-join:${userId}`, 20, 60_000);
   }
 
