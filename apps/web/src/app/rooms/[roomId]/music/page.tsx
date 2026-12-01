@@ -18,12 +18,17 @@ type QueueItem = { id: string; position: number; track: Track; score?: number; v
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
+const SEARCH_CACHE_TTL = 30_000;
+const searchCache = new Map<string, { expiresAt: number; tracks: Track[] }>();
+const pendingSearches = new Map<string, Promise<Track[]>>();
+
 export default function RoomMusicPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { accessToken, loading } = useAuth();
   const [tracks, setTracks] = useState<Track[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [chatDraft, setChatDraft] = useState("");
@@ -47,37 +52,56 @@ export default function RoomMusicPage() {
     return body as T;
   }, [accessToken]);
 
-  const load = useCallback(async () => {
-    if (!accessToken) return;
+  const fetchTracks = useCallback((search: string) => {
+    if (!accessToken) return Promise.resolve([] as Track[]);
+    const key = `${accessToken}:${search.trim().toLowerCase()}`;
+    const cached = searchCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.tracks);
+    const pending = pendingSearches.get(key);
+    if (pending) return pending;
+
+    const requestPromise = request<Track[]>(`music/tracks?q=${encodeURIComponent(search)}&limit=50`)
+      .then(result => {
+        searchCache.set(key, { tracks: result, expiresAt: Date.now() + SEARCH_CACHE_TTL });
+        if (searchCache.size > 100) searchCache.delete(searchCache.keys().next().value!);
+        return result;
+      })
+      .finally(() => pendingSearches.delete(key));
+    pendingSearches.set(key, requestPromise);
+    return requestPromise;
+  }, [accessToken, request]);
+
+  const loadTracks = useCallback(async (search = debouncedQuery) => {
     try {
-      const [library, items] = await Promise.all([
-        request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-        request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
-      ]);
-      setTracks(library);
-      setQueue(items);
+      setTracks(await fetchTracks(search));
       setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load music."); }
-  }, [accessToken, query, request, roomId]);
+  }, [debouncedQuery, fetchTracks]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     if (loading || !accessToken) return;
     let active = true;
+    void request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`)
+      .then(items => { if (active) setQueue(items); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Could not load queue."); });
+    return () => { active = false; };
+  }, [accessToken, loading, request, roomId]);
 
-    void Promise.all([
-      request<Track[]>(`music/tracks?q=${encodeURIComponent(query)}&limit=50`),
-      request<QueueItem[]>(`rooms/${roomId}/collaborative-queue`),
-    ]).then(([library, items]) => {
-      if (!active) return;
-      setTracks(library);
-      setQueue(items);
-      setError("");
+  useEffect(() => {
+    if (loading || !accessToken) return;
+    let active = true;
+    void fetchTracks(debouncedQuery).then(items => {
+      if (active) { setTracks(items); setError(""); }
     }).catch((e: unknown) => {
       if (active) setError(e instanceof Error ? e.message : "Could not load music.");
     });
-
     return () => { active = false; };
-  }, [accessToken, loading, query, request, roomId]);
+  }, [accessToken, debouncedQuery, fetchTracks, loading]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +117,8 @@ export default function RoomMusicPage() {
       setFile(null); setTitle(""); setArtist(""); setLicenseConfirmed(false);
       const input = document.getElementById("audio-upload") as HTMLInputElement | null;
       if (input) input.value = "";
-      await load();
+      searchCache.clear();
+      await loadTracks("");
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
@@ -103,14 +128,13 @@ export default function RoomMusicPage() {
     try {
       await request(`rooms/${roomId}/queue`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId }) });
       notifyQueueChanged();
-      await load();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add track."); }
     finally { setBusy(false); }
   }
 
   async function remove(itemId: string) {
     setBusy(true);
-    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); notifyQueueChanged(); await load(); }
+    try { await request(`rooms/${roomId}/queue/${itemId}`, { method: "DELETE" }); notifyQueueChanged(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not remove track."); }
     finally { setBusy(false); }
   }
