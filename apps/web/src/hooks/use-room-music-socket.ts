@@ -160,6 +160,14 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     });
   }, [roomId, sync]);
 
+  const notifyTrackEnded = useCallback(() => {
+    const latest = playbackRef.current;
+    if (!latest || latest.status !== "PLAYING" || !latest.trackId) return;
+    socketRef.current?.emit("playback:command", {
+      roomId, command: { action: "NEXT", expectedVersion: latest.version },
+    });
+  }, [roomId]);
+
   const sendMessage = useCallback((content: string) => new Promise<boolean>(resolve => {
     const socket = socketRef.current;
     if (!socket?.connected || !content.trim()) { resolve(false); return; }
@@ -170,5 +178,5 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socketRef.current?.emit("queue:changed", { roomId });
   }, [roomId]);
 
-  return { onlineCount, playing, connected, error, playbackState, messages, sendMessage, sendPlayback, notifyQueueChanged };
+  return { onlineCount, playing, connected, error, playbackState, messages, sendMessage, sendPlayback, notifyTrackEnded, notifyQueueChanged };
 }
