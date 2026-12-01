@@ -221,14 +221,16 @@ export class MusicService {
           positionMs = 0;
         }
         if (!trackId) {
-          const [first] = await tx.roomQueueItem.findMany({
+          const queue = await tx.roomQueueItem.findMany({
             where: { roomId },
-            orderBy: { position: 'asc' },
-            take: 1,
-            select: { trackId: true },
+            select: { trackId: true, position: true, votes: { select: { value: true } } },
           });
-          if (!first) throw new BadRequestException('Queue is empty');
-          trackId = first.trackId;
+          queue.sort((a, b) =>
+            b.votes.reduce((sum, vote) => sum + vote.value, 0) -
+            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+          );
+          if (!queue[0]) throw new BadRequestException('Queue is empty');
+          trackId = queue[0].trackId;
         }
         status = PlaybackStatus.PLAYING;
       } else if (dto.action === 'PAUSE') {
@@ -242,9 +244,12 @@ export class MusicService {
       } else if (dto.action === 'NEXT') {
         const items = await tx.roomQueueItem.findMany({
           where: { roomId },
-          orderBy: { position: 'asc' },
-          select: { trackId: true },
+          select: { trackId: true, position: true, votes: { select: { value: true } } },
         });
+        items.sort((a, b) =>
+          b.votes.reduce((sum, vote) => sum + vote.value, 0) -
+          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+        );
         const index = items.findIndex(item => item.trackId === trackId);
         const next = items[index + 1];
         trackId = next?.trackId ?? null;
