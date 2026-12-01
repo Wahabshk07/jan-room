@@ -43,7 +43,8 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
     });
   }, [onEnded, videoId]);
 
-  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() + (serverNow ? serverNow - Date.now() : 0) - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, serverNow, status]);
+  const serverOffset = serverNow === undefined ? 0 : serverNow - Date.now();
+  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() + serverOffset - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, serverOffset, status]);
 
   useEffect(() => {
     if (isYouTubeApiReady()) {
