@@ -96,6 +96,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
           return;
         }
         publishQueue(ack.data.queue);
+        setMessages(ack.data.messages ?? []);
         void sync(ack.data.playback);
       });
     });
