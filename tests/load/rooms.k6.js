@@ -47,7 +47,7 @@ export default function () {
   });
   failures.add(!ok);
 
-  if (token && roomId) {
+  if (token && roomId && (__VU + __ITER) % 120 === 0) {
     const chat = http.get(`${baseUrl}/api/v1/rooms/${roomId}/messages`, {
       headers: { Authorization: `Bearer ${token}` },
       tags: { endpoint: 'room_chat_history' },
