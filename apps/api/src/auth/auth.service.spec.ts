@@ -5,7 +5,7 @@ describe('AuthService', () => {
   const prisma = {
     user: { findUnique: jest.fn(), create: jest.fn(), findUniqueOrThrow: jest.fn() },
     authSession: { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
-    passwordResetToken: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
+    passwordResetToken: { deleteMany: jest.fn(), create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn() },
     $transaction: jest.fn(),
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-token') };
