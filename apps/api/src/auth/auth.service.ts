@@ -84,6 +84,12 @@ export class AuthService {
     });
     if (!user || user.status !== UserStatus.ACTIVE) return;
 
+    const recentRequest = await this.prisma.passwordResetToken.findFirst({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60_000) } },
+      select: { id: true },
+    });
+    if (recentRequest) return;
+
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000);
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
