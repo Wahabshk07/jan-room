@@ -38,3 +38,18 @@ test("login shows a useful error for invalid credentials", async ({ page }) => {
 
   await expect(page.getByText("Email or password is incorrect", { exact: true })).toBeVisible();
 });
+
+
+test("visitor can request a password reset link without exposing account status", async ({ page }) => {
+  await page.route("**/api/bff/auth/forgot-password", route => route.fulfill({
+    status: 201,
+    contentType: "application/json",
+    body: JSON.stringify({ message: "If an account exists for that email, a password reset link has been sent." }),
+  }));
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL("/forgot-password");
+  await page.getByLabel("Email address").fill("listener@example.com");
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("If an account exists");
+});
