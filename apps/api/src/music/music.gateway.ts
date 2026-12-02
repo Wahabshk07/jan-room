@@ -123,6 +123,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     try {
       await this.social.throttleRoomJoin(userId);
       await this.music.canAccessRoom(roomId, userId);
+      // Warm the shared Audius catalog without adding latency to the room join ack.
+      void Promise.resolve(this.music.preloadCatalog?.()).catch(() => undefined);
       const [queue, playback, messages] = await Promise.all([
         this.social.queue(roomId, userId),
         this.music.getPlayback(roomId, userId),
