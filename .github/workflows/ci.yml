@@ -88,6 +88,9 @@ jobs:
       - name: Lint all workspaces
         run: pnpm lint
 
+      - name: Check frontend architecture limits
+        run: pnpm quality:web
+
       - name: Run API unit and integration tests
         run: pnpm test
 
