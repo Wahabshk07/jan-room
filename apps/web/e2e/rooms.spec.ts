@@ -18,7 +18,7 @@ test("room host can upload audio and add it to the shared queue", async ({ page 
 
   await expect(page.getByRole("heading", { name: "Room music" })).toBeVisible();
   await page.getByPlaceholder("Track title").fill("Playwright sample track");
-  await page.locator("#audio-upload").setInputFiles({
+  await page.getByLabel("Audio file").setInputFiles({
     name: "sample.mp3",
     mimeType: "audio/mpeg",
     buffer: Buffer.from("ID3playwright-test-audio"),
