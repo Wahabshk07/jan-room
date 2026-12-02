@@ -1,4 +1,4 @@
-export type MusicProviderId = 'ROYALTY_FREE' | 'UPLOAD' | 'YOUTUBE' | 'SPOTIFY' | 'AUDIUS';
+export type MusicProviderId = 'ROYALTY_FREE' | 'UPLOAD' | 'YOUTUBE' | 'SPOTIFY';
 
 export interface ProviderTrack {
   provider: MusicProviderId;

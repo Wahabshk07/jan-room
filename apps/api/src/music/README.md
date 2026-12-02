@@ -4,12 +4,12 @@
 
 ## Purpose
 
-Music catalog/provider adapters, uploads/storage, queue/playback orchestration and Socket.IO gateway. Validate access and versions before mutations/broadcasts.
+Music catalog/provider adapters, uploads/storage, queue/playback orchestration and Socket.IO gateway. Audius is searched first; YouTube is queried only when Audius has no usable results or is unavailable.
 
 ## Files
 
 - `external-music.adapters.spec.ts` — Automated tests.
-- `external-music.adapters.ts` — Implementation/configuration; read with its owning feature.
+- `external-music.adapters.ts` — Audius primary catalog and YouTube fallback adapters, plus Spotify adapter.
 - `music-provider.interface.ts` — Implementation/configuration; read with its owning feature.
 - `music-provider.registry.spec.ts` — Automated tests.
 - `music-provider.registry.ts` — Implementation/configuration; read with its owning feature.

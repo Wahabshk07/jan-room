@@ -13,7 +13,6 @@ const environmentSchema = z.object({
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   MUSIC_STORAGE_DIR: z.string().min(1).default('.data/music'),
   YOUTUBE_API_KEY: z.string().optional(),
-  AUDIUS_API_KEY: z.string().optional(),
   SPOTIFY_CLIENT_ID: z.string().optional(),
   SPOTIFY_CLIENT_SECRET: z.string().optional(),
   SPOTIFY_MARKET: z.string().length(2).default('PK'),
