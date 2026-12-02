@@ -22,6 +22,7 @@ export class MusicService {
   private static readonly negativeSearchCache = new Map<string, number>();
   private static readonly NEGATIVE_SEARCH_TTL_MS = 5 * 60_000;
   private static catalogSeedStartedAt = 0;
+  private static catalogSeedTask: Promise<void> | null = null;
   private static readonly CATALOG_SEED_COOLDOWN_MS = 6 * 60 * 60_000;
   constructor(
     private readonly prisma: PrismaService,
@@ -55,7 +56,15 @@ export class MusicService {
       where, select: trackSelect, take: limit,
       orderBy: q ? [{ title: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'asc' }],
     });
-    if (!q || local.length > 0 || q.length < 2) return local;
+    if (!q) {
+      if (local.length > 0) return local;
+      await this.preloadCatalog();
+      return this.prisma.musicTrack.findMany({
+        where, select: trackSelect, take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      });
+    }
+    if (local.length > 0 || q.length < 2) return local;
 
     const normalizedQuery = q.toLocaleLowerCase().replace(/\s+/g, ' ');
     const cachedIds = await this.catalogCache?.getSearchResult(normalizedQuery, limit);
@@ -138,12 +147,31 @@ export class MusicService {
    * Called in the background after a successful room join; it never delays joining.
    */
   async preloadCatalog(): Promise<void> {
+    if (MusicService.catalogSeedTask) return MusicService.catalogSeedTask;
+    const task = this.seedCatalog();
+    MusicService.catalogSeedTask = task;
+    try {
+      await task;
+    } finally {
+      if (MusicService.catalogSeedTask === task) MusicService.catalogSeedTask = null;
+    }
+  }
+
+  private async seedCatalog(): Promise<void> {
     const now = Date.now();
     if (now - MusicService.catalogSeedStartedAt < MusicService.CATALOG_SEED_COOLDOWN_MS) return;
     if (await this.catalogCache?.isCatalogSeedFresh()) return;
 
     const lock = await this.catalogCache?.acquireLock('catalog-seed', 30_000);
-    if (lock?.available && !lock.token) return;
+    if (lock?.available && !lock.token) {
+      // Another API instance is seeding. Give it time to publish the shared marker.
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        if (await this.catalogCache?.isCatalogSeedFresh()) return;
+      }
+      return;
+    }
+
     MusicService.catalogSeedStartedAt = now;
     try {
       if (await this.catalogCache?.isCatalogSeedFresh()) return;
