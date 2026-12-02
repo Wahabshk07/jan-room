@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { authenticatedFetch, refreshSession } from "@/lib/auth-session";
+import { getExpectedPlaybackPositionMs, getServerClockOffset } from "@/lib/room-playback";
 
 export type RoomPlaybackState = {
   roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
@@ -39,7 +40,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     versionRef.current = state.version;
     playbackRef.current = state;
     setPlaybackState(state);
-    if (typeof state.serverNow === 'number') serverOffsetRef.current = state.serverNow - Date.now();
+    if (typeof state.serverNow === 'number') {
+      serverOffsetRef.current = getServerClockOffset(state.serverNow);
+    }
     setPlaying(state.status === "PLAYING");
     if (!state.trackId || state.status === "STOPPED") {
       audioRef.current?.pause();
@@ -56,8 +59,11 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       trackRef.current = state.trackId;
       return;
     }
-    const position = Math.max(0, state.positionMs + (state.status === "PLAYING"
-      ? (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate : 0)) / 1000;
+    const position = getExpectedPlaybackPositionMs(
+      state,
+      Date.now(),
+      serverOffsetRef.current,
+    ) / 1000;
     if (trackRef.current !== state.trackId || !audioRef.current) {
       const response = await authenticatedFetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
         cache: "no-store", credentials: "omit",
@@ -156,7 +162,11 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       const state = playbackRef.current;
       const audio = audioRef.current;
       if (!state || state.status !== "PLAYING" || !audio) return;
-      const expected = (state.positionMs + (Date.now() + serverOffsetRef.current - new Date(state.anchorAt).getTime()) * state.playbackRate) / 1000;
+      const expected = getExpectedPlaybackPositionMs(
+        state,
+        Date.now(),
+        serverOffsetRef.current,
+      ) / 1000;
       const drift = expected - audio.currentTime;
       if (Number.isFinite(drift) && Math.abs(drift) > 0.4) {
         audio.currentTime += Math.sign(drift) * Math.min(Math.abs(drift), 0.25);
