@@ -11,10 +11,11 @@ function createClient(value: Record<string, unknown>): GatewayClient {
 function attachServer(gateway: MusicGateway, fetchSockets = jest.fn().mockResolvedValue([])) {
   const emit = jest.fn();
   gateway.server = {
+    fetchSockets,
     in: jest.fn().mockReturnValue({ fetchSockets }),
     to: jest.fn().mockReturnValue({ emit }),
   } as unknown as Server;
-  return { emit };
+  return { emit, fetchSockets };
 }
 
 describe('MusicGateway connection authentication', () => {
@@ -43,8 +44,78 @@ describe('MusicGateway connection authentication', () => {
     await gateway.handleConnection(client);
     expect(client.disconnect).toHaveBeenCalledWith(true);
   });
+
+  it('checks the persisted session before accepting a validly signed token', async () => {
+    const jwt = { verifyAsync: jest.fn().mockResolvedValue({
+      sub: '00000000-0000-4000-8000-000000000001',
+      sid: '00000000-0000-4000-8000-000000000002',
+      exp: Math.floor(Date.now() / 1000) + 60,
+    }) };
+    const music = { isSessionActive: jest.fn().mockResolvedValue(false) };
+    const gateway = new MusicGateway(jwt as never, music as never, {} as never);
+    const client = createClient({
+      handshake: { auth: { token: 'valid-signed-token' } },
+      disconnect: jest.fn(),
+      data: {},
+    });
+
+    await gateway.handleConnection(client);
+
+    expect(music.isSessionActive).toHaveBeenCalledWith(
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000001',
+    );
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
 });
 
+describe('MusicGateway session revocation', () => {
+  it('disconnects a socket after its persisted session is revoked', async () => {
+    const music = { isSessionActive: jest.fn().mockResolvedValue(false) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const client = createClient({
+      data: { userId: 'user-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000 },
+      disconnect: jest.fn(),
+    });
+
+    await expect(gateway['isSocketActive'](client)).resolves.toBe(false);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+
+  it('sweeps idle sockets and disconnects sessions revoked after room join', async () => {
+    const revoked = createClient({
+      data: { userId: 'user-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000 },
+      disconnect: jest.fn(),
+    });
+    const active = createClient({
+      data: { userId: 'active-user', sessionId: 'active-session', expiresAt: Date.now() + 60_000 },
+      disconnect: jest.fn(),
+    });
+    const music = { isSessionActive: jest.fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const { fetchSockets } = attachServer(gateway, jest.fn().mockResolvedValue([revoked, active]));
+
+    await gateway.sweepInactiveSessions();
+
+    expect(fetchSockets).toHaveBeenCalledTimes(1);
+    expect(revoked.disconnect).toHaveBeenCalledWith(true);
+    expect(active.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the session store cannot validate a socket', async () => {
+    const music = { isSessionActive: jest.fn().mockRejectedValue(new Error('database unavailable')) };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const client = createClient({
+      data: { userId: 'user-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000 },
+      disconnect: jest.fn(),
+    });
+
+    await expect(gateway['isSocketActive'](client)).resolves.toBe(false);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+  });
+});
 
 describe('MusicGateway revoked room membership', () => {
   it('evicts an already-connected socket when persisted membership is revoked', async () => {
@@ -94,21 +165,6 @@ describe('MusicGateway membership lookup failures', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 });
-
-describe('MusicGateway session revocation', () => {
-  it('disconnects a socket after its persisted session is revoked', async () => {
-    const music = { isSessionActive: jest.fn().mockResolvedValue(false) };
-    const gateway = new MusicGateway({} as never, music as never, {} as never);
-    const client = createClient({
-      data: { userId: 'user-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000 },
-      disconnect: jest.fn(),
-    });
-
-    await expect(gateway['isSocketActive'](client)).resolves.toBe(false);
-    expect(client.disconnect).toHaveBeenCalledWith(true);
-  });
-});
-
 
 describe('MusicGateway stale playback commands', () => {
   it('returns the latest authoritative state when a command loses a version race', async () => {

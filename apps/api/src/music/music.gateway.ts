@@ -2,6 +2,7 @@ import {
   ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
+import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
@@ -12,16 +13,41 @@ import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
 import { getAllowedOrigins } from '../config/allowed-origins';
 
+const SESSION_REVOCATION_SWEEP_INTERVAL_MS = 10_000;
+
 type AuthenticatedSocket = Socket & { data: { userId?: string; sessionId?: string; expiresAt?: number; roomIds?: Set<string> } };
 
 @WebSocketGateway({
   namespace: '/music',
   cors: { origin: getAllowedOrigins(), credentials: true },
 })
-export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
   @WebSocketServer() server!: Server;
+  private revocationSweep?: ReturnType<typeof setInterval>;
 
   constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService) {}
+
+  onModuleInit() {
+    this.revocationSweep = setInterval(() => {
+      void this.sweepInactiveSessions();
+    }, SESSION_REVOCATION_SWEEP_INTERVAL_MS);
+    this.revocationSweep.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.revocationSweep) clearInterval(this.revocationSweep);
+  }
+
+  async sweepInactiveSessions() {
+    if (!this.server) return;
+    try {
+      const sockets = await this.server.fetchSockets();
+      await Promise.allSettled(sockets.map(socket => this.isSocketActive(socket as unknown as AuthenticatedSocket)));
+    } catch {
+      // A failed sweep must not crash the gateway. Every protected event still
+      // validates its session before doing work, and the next sweep retries.
+    }
+  }
 
   async handleConnection(client: AuthenticatedSocket) {
     const token = client.handshake.auth?.token;
@@ -35,6 +61,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       client.data.userId = payload.sub;
       client.data.sessionId = payload.sid;
       client.data.expiresAt = payload.exp * 1000;
+      if (!await this.isSocketActive(client)) return;
     } catch {
       client.disconnect(true);
     }
@@ -45,11 +72,17 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect {
       client.disconnect(true);
       return false;
     }
-    if (!await this.music.isSessionActive(client.data.sessionId, client.data.userId)) {
+    try {
+      if (!await this.music.isSessionActive(client.data.sessionId, client.data.userId)) {
+        client.disconnect(true);
+        return false;
+      }
+      return true;
+    } catch {
+      // Fail closed: an unavailable session store must never authorize a socket.
       client.disconnect(true);
       return false;
     }
-    return true;
   }
 
   private async ensureRoomAccess(client: AuthenticatedSocket, roomId: string, userId: string) {
