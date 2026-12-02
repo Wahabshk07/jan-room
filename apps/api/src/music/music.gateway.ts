@@ -42,7 +42,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     if (!this.server) return;
     try {
       const sockets = await this.server.fetchSockets();
-      await Promise.allSettled(sockets.map(socket => this.isSocketActive(socket as AuthenticatedSocket)));
+      await Promise.allSettled(sockets.map(socket => this.isSocketActive(socket as unknown as AuthenticatedSocket)));
     } catch {
       // A failed sweep must not crash the gateway. Every protected event still
       // validates its session before doing work, and the next sweep retries.
