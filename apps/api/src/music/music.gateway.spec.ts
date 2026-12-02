@@ -41,7 +41,7 @@ describe('MusicGateway connection authentication', () => {
       data: {},
     });
     await gateway.handleConnection(client);
-    expect((client as any).disconnect).toHaveBeenCalledWith(true);
+    expect(client.disconnect).toHaveBeenCalledWith(true);
   });
 });
 
