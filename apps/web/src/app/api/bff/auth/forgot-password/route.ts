@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { authActionProxy } from "@/lib/bff-auth";
 
 export const runtime = "nodejs";

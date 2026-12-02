@@ -10,7 +10,8 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "quality:web": "node scripts/check-frontend-quality.mjs"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

@@ -1,10 +1,10 @@
 # Refactoring roadmap
 
-This roadmap tracks the incremental architecture work for Jan Room. Slices 1–3 are implemented in PRs #24, #25, and #26.
+This roadmap tracks the incremental architecture work for Jan Room. Slices 1–4 are implemented in PRs #24–#27.
 
 ## Goals
 
-- Preserve current product behavior while improving module boundaries.
+- Preserve product behavior while improving module boundaries.
 - Keep every frontend source file at or below 300 physical lines.
 - Separate rendering, state orchestration, network access, and realtime playback concerns.
 - Add focused regression coverage before changing behavior.
@@ -15,13 +15,13 @@ This roadmap tracks the incremental architecture work for Jan Room. Slices 1–3
 ### Slice 1 — Shared domain logic and API boundaries (PR #24)
 
 - Centralized server-clock offset and expected playback-position calculations.
-- Native audio and YouTube now use the same playback clock calculation.
-- Extracted room-music API requests, search cache, and in-flight request deduplication into a service.
+- Native audio and YouTube player use the same playback clock calculation.
+- Extracted room-music API requests, search cache, and in-flight request deduplication.
 - Preserved API and Socket.IO contracts.
 
 ### Slice 2 — Realtime media and music feature boundaries (PR #25)
 
-- Extracted native audio loading, object URL lifecycle, ended-track handling, and drift correction into useRoomAudioPlayback.
+- Extracted native audio loading, object URL lifecycle, ended-track handling, and drift correction.
 - Kept socket connection, room membership, chat, presence, and playback event orchestration in useRoomMusicSocket.
 - Moved shared realtime payload types into room-music.types.ts.
 - Extracted music library search/debounce/upload behavior into useMusicLibrary.
@@ -30,28 +30,29 @@ This roadmap tracks the incremental architecture work for Jan Room. Slices 1–3
 
 ### Slice 3 — Room page composition (PR #26)
 
-- Extracted room discovery search, pagination, request cancellation, and join behavior into useRoomDiscovery.
+- Extracted room discovery request lifecycle, debounced search, pagination, cancellation, and join behavior.
 - Split discovery cards, controls, loading/empty states, and pagination into focused components.
-- Extracted room details loading, membership state, and room/invitation mutations into useRoomDetails.
-- Split room overview, edit form, member list, invitation management, and delete confirmation into focused components.
+- Extracted room detail loading, membership state, room updates, invitations, join/leave, and deletion.
+- Split overview, edit form, member list, invitation management, and delete confirmation.
 - Kept route files as composition boundaries.
-- Parallelized independent member and invitation reads after membership is resolved.
 
-## Remaining slices
+### Slice 4 — Quality guardrails and regression coverage (PR #27)
 
-### Slice 4 — Quality guardrails and formatting
+- Fixed the React effect lint violation in room detail loading and removed an unused import.
+- Added a frontend architecture check for function length and cyclomatic complexity in feature and hook modules.
+- Added focused playback-clock unit tests for clock offset, playing progression, paused/stopped states, and non-negative positions.
+- Added a host room-edit/delete browser regression test.
+- Formatted the room creation, invite acceptance, auth form, site header, and home page source so physical line counts and reviews remain meaningful.
+- Added an explicit formatting check for the touched frontend files.
 
-- Format remaining compressed frontend source so physical line limits measure real complexity rather than minified lines.
-- Keep every frontend source file at or below 300 lines after formatting and extraction.
-- Add function complexity/length checks after measuring and resolving current violations.
-- Add focused unit coverage for playback clock, search cache, queue mutations, room discovery request lifecycle, room details mutations, and realtime lifecycle where test infrastructure supports it.
+## Remaining slice
 
 ### Slice 5 — Final architecture and performance review
 
 - Review client/server component boundaries and remove unnecessary client components only where behavior permits.
 - Check render churn, duplicate requests, cache lifecycle, and bundle impact.
 - Review reconnect, stale playback version, track changes, and resource cleanup.
-- Verify lint, typecheck, API tests, production builds, Docker builds, and Playwright E2E.
+- Verify lint, architecture checks, formatting, typecheck, API tests, production builds, Docker builds, and Playwright E2E.
 
 ## Working rules
 
