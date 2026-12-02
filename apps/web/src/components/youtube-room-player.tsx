@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getExpectedPlaybackPositionMs, getServerClockOffset } from "@/lib/room-playback";
 
 type Player = {
   loadVideoById(video: { videoId: string; startSeconds: number }): void;
@@ -43,10 +44,18 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
   }, [onEnded, videoId]);
 
   useEffect(() => {
-    serverOffsetRef.current = serverNow === undefined ? 0 : serverNow - Date.now();
+    serverOffsetRef.current = serverNow === undefined ? 0 : getServerClockOffset(serverNow);
   }, [serverNow]);
 
-  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() + serverOffsetRef.current - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
+  const targetTime = useCallback(
+    () =>
+      getExpectedPlaybackPositionMs(
+        { positionMs, status, anchorAt, playbackRate: 1 },
+        Date.now(),
+        serverOffsetRef.current,
+      ) / 1000,
+    [anchorAt, positionMs, status],
+  );
 
   useEffect(() => {
     if (isYouTubeApiReady()) {
