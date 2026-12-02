@@ -23,7 +23,9 @@ const environmentSchema = z.object({
 });
 
 export function validateEnvironment(config: Record<string, unknown>) {
-  const source = { ...config, ...process.env };
+  // Explicit input must win over the ambient process environment so callers and tests
+  // can validate a specific deployment configuration deterministically.
+  const source = { ...process.env, ...config };
   const result = environmentSchema.safeParse(source);
   if (!result.success) {
     const issues = result.error.issues.map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`).join('; ');
