@@ -18,6 +18,8 @@ const trackSelect = {
 
 @Injectable()
 export class MusicService {
+  private static readonly negativeSearchCache = new Map<string, number>();
+  private static readonly NEGATIVE_SEARCH_TTL_MS = 5 * 60_000;
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MusicStorageService,
@@ -52,12 +54,25 @@ export class MusicService {
     });
     if (!q || local.length > 0) return local;
 
+    const cacheKey = q.toLocaleLowerCase().replace(/\\s+/g, ' ');
+    const negativeCacheExpiresAt = MusicService.negativeSearchCache.get(cacheKey);
+    if (negativeCacheExpiresAt && negativeCacheExpiresAt > Date.now()) return local;
+    if (negativeCacheExpiresAt) MusicService.negativeSearchCache.delete(cacheKey);
+
     let external: import('./music-provider.interface').ProviderTrack[] = [];
     try { external = (await this.providers.get('AUDIUS')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* fall back to YouTube */ }
     if (!external.length) {
       try { external = (await this.providers.get('YOUTUBE')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* retain local results */ }
     }
-    if (!external.length) return local;
+    if (!external.length) {
+      MusicService.negativeSearchCache.set(cacheKey, Date.now() + MusicService.NEGATIVE_SEARCH_TTL_MS);
+      if (MusicService.negativeSearchCache.size > 500) {
+        const oldestKey = MusicService.negativeSearchCache.keys().next().value;
+        if (oldestKey) MusicService.negativeSearchCache.delete(oldestKey);
+      }
+      return local;
+    }
+    MusicService.negativeSearchCache.delete(cacheKey);
 
     // Persist provider metadata so later users and later searches are served
     // from the local catalog instead of calling third-party APIs again.
