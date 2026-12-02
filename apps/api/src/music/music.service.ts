@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException,
+  BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional,
 } from '@nestjs/common';
 import { MusicProvider, Prisma, RoomMemberRole, PlaybackStatus, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -8,6 +8,7 @@ import { MusicProviderRegistry } from './music-provider.registry';
 import { MusicSearchDto } from './dto/music-search.dto';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
+import { MusicCatalogCacheService } from './music-catalog-cache.service';
 
 const trackSelect = {
   id: true, provider: true, providerTrackId: true, title: true, artist: true,
@@ -20,11 +21,14 @@ const trackSelect = {
 export class MusicService {
   private static readonly negativeSearchCache = new Map<string, number>();
   private static readonly NEGATIVE_SEARCH_TTL_MS = 5 * 60_000;
+  private static catalogSeedStartedAt = 0;
+  private static readonly CATALOG_SEED_COOLDOWN_MS = 6 * 60 * 60_000;
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MusicStorageService,
     private readonly providers: MusicProviderRegistry,
     private readonly social: SocialService,
+    @Optional() private readonly catalogCache?: MusicCatalogCacheService,
   ) {}
 
   availableProviders() {
@@ -33,6 +37,7 @@ export class MusicService {
 
   async search(dto: MusicSearchDto, userId: string) {
     const q = dto.q?.trim() ?? '';
+    const limit = Math.min(Math.max(dto.limit ?? 20, 1), 50);
     const where: Prisma.MusicTrackWhereInput = {
       isAvailable: true,
       OR: [
@@ -46,48 +51,133 @@ export class MusicService {
         { artist: { contains: q, mode: 'insensitive' } },
       ] }] } : {}),
     };
-    // The database is the durable catalog cache. Room entry requests an empty
-    // query to preload existing catalog entries; searches use those entries first.
     const local = await this.prisma.musicTrack.findMany({
-      where, select: trackSelect, take: dto.limit ?? 20,
+      where, select: trackSelect, take: limit,
       orderBy: q ? [{ title: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'asc' }],
     });
-    if (!q || local.length > 0) return local;
+    if (!q || local.length > 0 || q.length < 2) return local;
 
-    const cacheKey = q.toLocaleLowerCase().replace(/\\s+/g, ' ');
-    const negativeCacheExpiresAt = MusicService.negativeSearchCache.get(cacheKey);
-    if (negativeCacheExpiresAt && negativeCacheExpiresAt > Date.now()) return local;
-    if (negativeCacheExpiresAt) MusicService.negativeSearchCache.delete(cacheKey);
-
-    let external: import('./music-provider.interface').ProviderTrack[] = [];
-    try { external = (await this.providers.get('AUDIUS')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* fall back to YouTube */ }
-    if (!external.length) {
-      try { external = (await this.providers.get('YOUTUBE')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* retain local results */ }
+    const normalizedQuery = q.toLocaleLowerCase().replace(/\s+/g, ' ');
+    const cachedIds = await this.catalogCache?.getSearchResult(normalizedQuery, limit);
+    if (cachedIds !== null && cachedIds !== undefined) {
+      if (cachedIds.length === 0) return local;
+      const cachedTracks = await this.prisma.musicTrack.findMany({
+        where: { id: { in: cachedIds }, isAvailable: true }, select: trackSelect,
+      });
+      if (cachedTracks.length > 0) return cachedTracks;
     }
-    if (!external.length) {
-      MusicService.negativeSearchCache.set(cacheKey, Date.now() + MusicService.NEGATIVE_SEARCH_TTL_MS);
-      if (MusicService.negativeSearchCache.size > 500) {
-        const oldestKey = MusicService.negativeSearchCache.keys().next().value;
-        if (oldestKey) MusicService.negativeSearchCache.delete(oldestKey);
+
+    const lock = await this.catalogCache?.acquireLock(`search:${limit}:${normalizedQuery}`, 15_000);
+    if (lock?.available && !lock.token) {
+      // Another API instance is already resolving this exact search. Wait briefly
+      // for its persisted result instead of spending another provider request.
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 125));
+        const sharedIds = await this.catalogCache?.getSearchResult(normalizedQuery, limit);
+        if (sharedIds !== null && sharedIds !== undefined) {
+          if (sharedIds.length === 0) return local;
+          const sharedTracks = await this.prisma.musicTrack.findMany({
+            where: { id: { in: sharedIds }, isAvailable: true }, select: trackSelect,
+          });
+          if (sharedTracks.length > 0) return sharedTracks;
+        }
       }
       return local;
     }
-    MusicService.negativeSearchCache.delete(cacheKey);
 
-    // Persist provider metadata so later users and later searches are served
-    // from the local catalog instead of calling third-party APIs again.
-    const imported = await Promise.all(external.map(track =>
-      this.prisma.musicTrack.upsert({
-        where: { provider_providerTrackId: { provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId } },
-        create: {
-          provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId,
-          title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl,
-        },
-        update: { title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl, isAvailable: true },
-        select: trackSelect,
-      }),
-    ));
-    return [...local, ...imported].slice(0, dto.limit ?? 20);
+    const fallbackExpiry = MusicService.negativeSearchCache.get(normalizedQuery);
+    if (!this.catalogCache && fallbackExpiry && fallbackExpiry > Date.now()) return local;
+    if (!this.catalogCache && fallbackExpiry) MusicService.negativeSearchCache.delete(normalizedQuery);
+
+    try {
+      let external: import('./music-provider.interface').ProviderTrack[] = [];
+      try {
+        external = (await this.providers.get('AUDIUS')?.search(q, limit)) ?? [];
+      } catch {
+        // Audius is primary; only an empty or unavailable result triggers YouTube.
+      }
+      if (!external.length) {
+        try {
+          external = (await this.providers.get('YOUTUBE')?.search(q, limit)) ?? [];
+        } catch {
+          // Preserve the local catalog when the fallback provider is unavailable.
+        }
+      }
+
+      if (!external.length) {
+        await this.catalogCache?.setSearchResult(normalizedQuery, limit, [], 5 * 60);
+        if (!this.catalogCache) {
+          MusicService.negativeSearchCache.set(normalizedQuery, Date.now() + MusicService.NEGATIVE_SEARCH_TTL_MS);
+          if (MusicService.negativeSearchCache.size > 500) {
+            const oldestKey = MusicService.negativeSearchCache.keys().next().value;
+            if (oldestKey) MusicService.negativeSearchCache.delete(oldestKey);
+          }
+        }
+        return local;
+      }
+
+      const imported = await Promise.all(external.map(track =>
+        this.prisma.musicTrack.upsert({
+          where: { provider_providerTrackId: { provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId } },
+          create: {
+            provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId,
+            title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl,
+          },
+          update: { title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl, isAvailable: true },
+          select: trackSelect,
+        }),
+      ));
+      await this.catalogCache?.setSearchResult(normalizedQuery, limit, imported.map(track => track.id), 6 * 60 * 60);
+      MusicService.negativeSearchCache.delete(normalizedQuery);
+      return [...local, ...imported].slice(0, limit);
+    } finally {
+      if (lock?.token) await this.catalogCache?.releaseLock(`search:${limit}:${normalizedQuery}`, lock.token);
+    }
+  }
+
+  /**
+   * Seed a small shared Audius discovery catalog at most once per six hours.
+   * Called in the background after a successful room join; it never delays joining.
+   */
+  async preloadCatalog(): Promise<void> {
+    const now = Date.now();
+    if (now - MusicService.catalogSeedStartedAt < MusicService.CATALOG_SEED_COOLDOWN_MS) return;
+    if (await this.catalogCache?.isCatalogSeedFresh()) return;
+
+    const lock = await this.catalogCache?.acquireLock('catalog-seed', 30_000);
+    if (lock?.available && !lock.token) return;
+    MusicService.catalogSeedStartedAt = now;
+    try {
+      if (await this.catalogCache?.isCatalogSeedFresh()) return;
+      const existing = await this.prisma.musicTrack.count({
+        where: { provider: MusicProvider.AUDIUS, isAvailable: true },
+      });
+      if (existing >= 30) {
+        await this.catalogCache?.markCatalogSeedFresh(6 * 60 * 60);
+        return;
+      }
+
+      const trending = (await this.providers.get('AUDIUS')?.trending?.(30)) ?? [];
+      if (trending.length > 0) {
+        await Promise.all(trending.map(track => this.prisma.musicTrack.upsert({
+          where: { provider_providerTrackId: { provider: MusicProvider.AUDIUS, providerTrackId: track.providerTrackId } },
+          create: {
+            provider: MusicProvider.AUDIUS, providerTrackId: track.providerTrackId,
+            title: track.title, artist: track.artist, durationMs: track.durationMs, artworkUrl: track.artworkUrl,
+          },
+          update: {
+            title: track.title, artist: track.artist, durationMs: track.durationMs,
+            artworkUrl: track.artworkUrl, isAvailable: true,
+          },
+          select: { id: true },
+        })));
+      }
+      await this.catalogCache?.markCatalogSeedFresh(6 * 60 * 60);
+    } catch {
+      // Catalog seeding is opportunistic; room entry and search remain available.
+    } finally {
+      if (lock?.token) await this.catalogCache?.releaseLock('catalog-seed', lock.token);
+    }
   }
 
   async createUpload(userId: string, file: { buffer: Buffer; size: number }, metadata: {
