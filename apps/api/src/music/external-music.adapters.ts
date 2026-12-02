@@ -95,5 +95,26 @@ export class AudiusAdapter implements MusicProviderAdapter {
     const payload = await response.json() as { data?: Array<{ id: string; title: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> };
     return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id, title: track.title, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
   }
+  async trending(limit: number): Promise<ProviderTrack[]> {
+    const url = new URL('https://api.audius.co/v1/tracks/trending');
+    url.search = new URLSearchParams({
+      limit: String(Math.min(Math.max(limit, 1), 50)),
+      time: 'week',
+    }).toString();
+    const apiKey = this.config.get<string>('AUDIUS_API_KEY');
+    const response = await fetch(url, {
+      ...(apiKey ? { headers: { 'x-api-key': apiKey } } : {}),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) throw new Error('Audius trending request failed: ' + response.status);
+    const payload = await response.json() as { data?: Array<{ id: string; title: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> };
+    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({
+      provider: this.id, providerTrackId: track.id, title: track.title,
+      artist: track.user?.name ?? null,
+      durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)),
+      artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null,
+      playbackKind: 'DIRECT_AUDIO',
+    }));
+  }
   async getTrack(): Promise<ProviderTrack | null> { return null; }
 }
