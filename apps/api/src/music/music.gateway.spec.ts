@@ -118,3 +118,31 @@ describe('MusicGateway stale playback commands', () => {
     expect(music.getPlayback).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'host-id');
   });
 });
+
+describe('MusicGateway room-wide playback synchronization', () => {
+  it('broadcasts a member pause to every socket in the room', async () => {
+    const snapshot = { roomId: '00000000-0000-4000-8000-000000000001', trackId: 'track-a', status: 'PAUSED', version: 4 };
+    const music = {
+      isSessionActive: jest.fn().mockResolvedValue(true),
+      canAccessRoom: jest.fn().mockResolvedValue(true),
+      commandPlayback: jest.fn().mockResolvedValue(snapshot),
+    };
+    const social = { throttlePlayback: jest.fn().mockResolvedValue(undefined) };
+    const emit = jest.fn();
+    const gateway = new MusicGateway({} as never, music as never, social as never);
+    gateway.server = { to: jest.fn().mockReturnValue({ emit }) } as never;
+    const roomId = snapshot.roomId;
+    const client = {
+      data: { userId: 'member-id', sessionId: 'session-id', expiresAt: Date.now() + 60_000, roomIds: new Set([roomId]) },
+    };
+
+    const result = await gateway.playbackCommand(client as never, {
+      roomId, command: { action: 'PAUSE', expectedVersion: 3 },
+    });
+
+    expect(result).toMatchObject({ success: true, data: { status: 'PAUSED', version: 4 } });
+    expect(music.commandPlayback).toHaveBeenCalledWith(roomId, 'member-id', expect.objectContaining({ action: 'PAUSE' }));
+    expect(gateway.server.to).toHaveBeenCalledWith(`room:${roomId}`);
+    expect(emit).toHaveBeenCalledWith('playback:state', expect.objectContaining({ status: 'PAUSED', version: 4 }));
+  });
+});
