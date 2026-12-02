@@ -86,8 +86,8 @@ export class MusicService {
     }
 
     const fallbackExpiry = MusicService.negativeSearchCache.get(normalizedQuery);
-    if (!this.catalogCache && fallbackExpiry && fallbackExpiry > Date.now()) return local;
-    if (!this.catalogCache && fallbackExpiry) MusicService.negativeSearchCache.delete(normalizedQuery);
+    if (fallbackExpiry && fallbackExpiry > Date.now()) return local;
+    if (fallbackExpiry) MusicService.negativeSearchCache.delete(normalizedQuery);
 
     try {
       let external: import('./music-provider.interface').ProviderTrack[] = [];
@@ -106,12 +106,10 @@ export class MusicService {
 
       if (!external.length) {
         await this.catalogCache?.setSearchResult(normalizedQuery, limit, [], 5 * 60);
-        if (!this.catalogCache) {
-          MusicService.negativeSearchCache.set(normalizedQuery, Date.now() + MusicService.NEGATIVE_SEARCH_TTL_MS);
-          if (MusicService.negativeSearchCache.size > 500) {
-            const oldestKey = MusicService.negativeSearchCache.keys().next().value;
-            if (oldestKey) MusicService.negativeSearchCache.delete(oldestKey);
-          }
+        MusicService.negativeSearchCache.set(normalizedQuery, Date.now() + MusicService.NEGATIVE_SEARCH_TTL_MS);
+        if (MusicService.negativeSearchCache.size > 500) {
+          const oldestKey = MusicService.negativeSearchCache.keys().next().value;
+          if (oldestKey) MusicService.negativeSearchCache.delete(oldestKey);
         }
         return local;
       }
