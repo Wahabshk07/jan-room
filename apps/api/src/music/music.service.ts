@@ -47,10 +47,11 @@ export class MusicService {
       orderBy: [{ title: 'asc' }, { id: 'asc' }],
     });
     if (!q) return local;
-    const searches = await Promise.allSettled((['YOUTUBE', 'SPOTIFY'] as const).map(async id =>
-      (await this.providers.get(id)?.search(q, 10)) ?? [],
-    ));
-    const external = searches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    let external: import('./music-provider.interface').ProviderTrack[] = [];
+    try { external = (await this.providers.get('AUDIUS')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* fall back to YouTube */ }
+    if (!external.length) {
+      try { external = (await this.providers.get('YOUTUBE')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* retain local results */ }
+    }
     const imported = await Promise.all(external.map(track => track.provider === 'SPOTIFY'
       ? {
         id: `spotify:${track.providerTrackId}`, provider: track.provider,

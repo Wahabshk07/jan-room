@@ -27,6 +27,7 @@ enum MusicProvider {
   UPLOAD
   YOUTUBE
   SPOTIFY
+  AUDIUS
 }
 
 enum PlaybackStatus {
