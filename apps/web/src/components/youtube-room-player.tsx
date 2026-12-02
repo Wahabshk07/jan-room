@@ -37,7 +37,7 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
     if (!isYouTubeApiReady() || !container.current || player.current) return;
     player.current = new window.YT!.Player(container.current, {
       width: "100%", height: "270", videoId,
-      playerVars: { controls: 1, playsinline: 1, origin: window.location.origin },
+      playerVars: { controls: 0, playsinline: 1, origin: window.location.origin },
       events: { onReady: () => setReady(true), onStateChange: (event: PlayerStateEvent) => { if (event.data === 0) onEnded(); } },
     });
   }, [onEnded, videoId]);
