@@ -172,7 +172,8 @@ export class MusicService {
       }
       await this.catalogCache?.markCatalogSeedFresh(6 * 60 * 60);
     } catch {
-      // Catalog seeding is opportunistic; room entry and search remain available.
+      // Back off briefly after provider/Redis failures rather than retrying on every room join.
+      MusicService.catalogSeedStartedAt = Date.now() - MusicService.CATALOG_SEED_COOLDOWN_MS + 5 * 60_000;
     } finally {
       if (lock?.token) await this.catalogCache?.releaseLock('catalog-seed', lock.token);
     }
