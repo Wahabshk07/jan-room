@@ -55,7 +55,11 @@ export function MusicUploadForm({ busy, onUpload }: MusicUploadFormProps) {
           placeholder="Artist (optional)"
           className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"
         />
+        <label htmlFor="audio-upload" className="block text-xs text-zinc-400">
+          Audio file
+        </label>
         <input
+          id="audio-upload"
           type="file"
           accept=".mp3,.wav,.flac,.m4a,audio/*"
           required
