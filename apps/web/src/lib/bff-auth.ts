@@ -88,10 +88,17 @@ export async function authActionProxy(request: NextRequest, action: "forgot-pass
       cache: "no-store",
     });
     const data = await upstream.json().catch(() => ({ message: "Authentication service unavailable" }));
-    return NextResponse.json(data, {
+    const response = NextResponse.json(data, {
       status: upstream.status,
       headers: { "Cache-Control": "no-store, private" },
     });
+    if (action === "reset-password" && upstream.ok) {
+      response.cookies.set(COOKIE, "", {
+        httpOnly: true, secure: process.env.NODE_ENV === "production",
+        sameSite: "lax", path: "/api/bff/auth", maxAge: 0,
+      });
+    }
+    return response;
   } catch {
     return NextResponse.json({ message: "Authentication service is temporarily unavailable" }, { status: 503 });
   }
