@@ -36,29 +36,33 @@ export class MusicService {
       OR: [
         { provider: MusicProvider.ROYALTY_FREE, storageKey: { not: null }, licenseName: { not: null }, licenseUrl: { not: null } },
         { provider: MusicProvider.UPLOAD, uploadedById: userId },
+        { provider: MusicProvider.AUDIUS, providerTrackId: { not: null } },
+        { provider: MusicProvider.YOUTUBE, providerTrackId: { not: null } },
       ],
       ...(q ? { AND: [{ OR: [
         { title: { contains: q, mode: 'insensitive' } },
         { artist: { contains: q, mode: 'insensitive' } },
       ] }] } : {}),
     };
+    // The database is the durable catalog cache. Room entry requests an empty
+    // query to preload existing catalog entries; searches use those entries first.
     const local = await this.prisma.musicTrack.findMany({
       where, select: trackSelect, take: dto.limit ?? 20,
-      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      orderBy: q ? [{ title: 'asc' }, { id: 'asc' }] : [{ createdAt: 'desc' }, { id: 'asc' }],
     });
-    if (!q) return local;
+    if (!q || local.length > 0) return local;
+
     let external: import('./music-provider.interface').ProviderTrack[] = [];
     try { external = (await this.providers.get('AUDIUS')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* fall back to YouTube */ }
     if (!external.length) {
       try { external = (await this.providers.get('YOUTUBE')?.search(q, dto.limit ?? 20)) ?? []; } catch { /* retain local results */ }
     }
-    const imported = await Promise.all(external.map(track => track.provider === 'SPOTIFY'
-      ? {
-        id: `spotify:${track.providerTrackId}`, provider: track.provider,
-        providerTrackId: track.providerTrackId, title: track.title, artist: track.artist,
-        durationMs: track.durationMs, artworkUrl: track.artworkUrl,
-      }
-      : this.prisma.musicTrack.upsert({
+    if (!external.length) return local;
+
+    // Persist provider metadata so later users and later searches are served
+    // from the local catalog instead of calling third-party APIs again.
+    const imported = await Promise.all(external.map(track =>
+      this.prisma.musicTrack.upsert({
         where: { provider_providerTrackId: { provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId } },
         create: {
           provider: track.provider as MusicProvider, providerTrackId: track.providerTrackId,
