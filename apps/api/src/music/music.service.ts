@@ -67,6 +67,10 @@ export class MusicService {
       if (cachedTracks.length > 0) return cachedTracks;
     }
 
+    const fallbackExpiry = MusicService.negativeSearchCache.get(normalizedQuery);
+    if (fallbackExpiry && fallbackExpiry > Date.now()) return local;
+    if (fallbackExpiry) MusicService.negativeSearchCache.delete(normalizedQuery);
+
     const lock = await this.catalogCache?.acquireLock(`search:${limit}:${normalizedQuery}`, 15_000);
     if (lock?.available && !lock.token) {
       // Another API instance is already resolving this exact search. Wait briefly
@@ -84,10 +88,6 @@ export class MusicService {
       }
       return local;
     }
-
-    const fallbackExpiry = MusicService.negativeSearchCache.get(normalizedQuery);
-    if (fallbackExpiry && fallbackExpiry > Date.now()) return local;
-    if (fallbackExpiry) MusicService.negativeSearchCache.delete(normalizedQuery);
 
     try {
       let external: import('./music-provider.interface').ProviderTrack[] = [];
