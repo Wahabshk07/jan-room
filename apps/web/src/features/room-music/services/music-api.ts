@@ -8,6 +8,7 @@ const API =
     : "https://api-production-7a4c9033.up.railway.app");
 
 const SEARCH_CACHE_TTL = 30_000;
+const EMPTY_SEARCH_CACHE_TTL = 5_000;
 const searchCache = new Map<
   string,
   { expiresAt: number; tracks: MusicTrack[] }
@@ -67,7 +68,7 @@ export function createMusicApiClient(accessToken: string | null) {
       .then((tracks) => {
         searchCache.set(key, {
           tracks,
-          expiresAt: Date.now() + SEARCH_CACHE_TTL,
+          expiresAt: Date.now() + (tracks.length ? SEARCH_CACHE_TTL : EMPTY_SEARCH_CACHE_TTL),
         });
         if (searchCache.size > 100) {
           const oldestKey = searchCache.keys().next().value;
