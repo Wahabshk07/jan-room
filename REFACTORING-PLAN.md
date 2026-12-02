@@ -39,11 +39,10 @@ This roadmap tracks the incremental architecture work for Jan Room. Slices 1–4
 ### Slice 4 — Quality guardrails and regression coverage (PR #27)
 
 - Fixed the React effect lint violation in room detail loading and removed an unused import.
-- Added a frontend architecture check for function length and cyclomatic complexity in feature and hook modules.
-- Added focused playback-clock unit tests for clock offset, playing progression, paused/stopped states, and non-negative positions.
-- Added a host room-edit/delete browser regression test.
-- Formatted the room creation, invite acceptance, auth form, site header, and home page source so physical line counts and reviews remain meaningful.
-- Added an explicit formatting check for the touched frontend files.
+- Added a TypeScript-AST architecture check for function length and cyclomatic complexity in feature and hook modules.
+- Added playback-clock unit tests for clock offset, playing progression, paused/stopped states, and non-negative positions.
+- Added a browser regression test for host room editing and deletion.
+- Formatted the room detail hook and room browser tests to make control flow reviewable.
 
 ## Remaining slice
 
@@ -52,7 +51,7 @@ This roadmap tracks the incremental architecture work for Jan Room. Slices 1–4
 - Review client/server component boundaries and remove unnecessary client components only where behavior permits.
 - Check render churn, duplicate requests, cache lifecycle, and bundle impact.
 - Review reconnect, stale playback version, track changes, and resource cleanup.
-- Verify lint, architecture checks, formatting, typecheck, API tests, production builds, Docker builds, and Playwright E2E.
+- Verify lint, architecture checks, typecheck, API tests, production builds, Docker builds, and Playwright E2E.
 
 ## Working rules
 
