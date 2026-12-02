@@ -25,7 +25,7 @@ export function MusicLibraryPanel({
           <Search size={16} className="text-orange-300" /> Music library
         </h2>
         <span className="text-[10px] tracking-widest text-muted-foreground">
-          YOUTUBE · SPOTIFY · UPLOADS
+          AUDIUS · YOUTUBE · UPLOADS
         </span>
       </div>
 
