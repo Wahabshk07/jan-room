@@ -13,9 +13,9 @@ export function RoomCard({ room, busy, onJoin }: Props) {
       </div>
       <div className="flex-1 px-1 pt-4">
         <h2 className="text-[15px] font-semibold tracking-tight">{room.name}</h2>
-        <p className="mt-2 min-h-10 text-[12px] leading-5 text-zinc-500">{room.description || "A room for good music and good company."}</p>
+        <p className="mt-2 min-h-10 text-[12px] leading-5 text-muted-foreground">{room.description || "A room for good music and good company."}</p>
       </div>
-      <div className="mt-4 flex items-center justify-between border-t border-white/[.08] px-1 pt-3 text-[10px] text-zinc-500">
+      <div className="mt-4 flex items-center justify-between border-t border-border px-1 pt-3 text-[10px] text-muted-foreground">
         <span className="truncate pr-2">Hosted by {room.host.displayName || "Jam Room member"}</span>
         <span className="inline-flex shrink-0 items-center gap-1.5"><Users size={12} />{room.memberCount}/{room.capacity}</span>
       </div>

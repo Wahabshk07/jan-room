@@ -1,18 +1,19 @@
-import type { Metadata } from 'next';
-import Script from 'next/script';
-import { AuthProvider } from '@/components/auth-provider';
-import './globals.css';
+import type { Metadata } from "next";
+import Script from "next/script";
+import { AuthProvider } from "@/components/auth-provider";
+import { ThemeProvider } from "@/components/theme-provider";
+import "./globals.css";
 
 const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 
 export const metadata: Metadata = {
-  title: 'Jam Room — Listen together',
-  description: 'Create a room, invite your people, and experience music in sync.',
+  title: "Jan Room — Listen together",
+  description: "Create a room, invite your people, and experience music in sync.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
         {adsenseClient ? (
           <Script
@@ -23,7 +24,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             strategy="afterInteractive"
           />
         ) : null}
-        <AuthProvider>{children}</AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

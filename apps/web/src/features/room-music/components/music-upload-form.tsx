@@ -31,11 +31,11 @@ export function MusicUploadForm({ busy, onUpload }: MusicUploadFormProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+    <section className="rounded-2xl border border-border bg-muted p-5">
       <h2 className="flex items-center gap-2 font-semibold">
         <Upload size={16} className="text-orange-300" /> Upload your music
       </h2>
-      <p className="mt-2 text-xs leading-5 text-zinc-500">
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">
         MP3, WAV, FLAC or M4A · up to 25 MB. Only you can access your uploaded files in this phase.
       </p>
 
@@ -46,16 +46,16 @@ export function MusicUploadForm({ busy, onUpload }: MusicUploadFormProps) {
           required
           maxLength={200}
           placeholder="Track title"
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"
+          className="w-full rounded-xl border border-border bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"
         />
         <input
           value={artist}
           onChange={(event) => setArtist(event.target.value)}
           maxLength={200}
           placeholder="Artist (optional)"
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"
+          className="w-full rounded-xl border border-border bg-black/20 px-3 py-3 text-sm outline-none focus:border-orange-400/50"
         />
-        <label htmlFor="audio-upload" className="block text-xs text-zinc-400">
+        <label htmlFor="audio-upload" className="block text-xs text-muted-foreground">
           Audio file
         </label>
         <input
@@ -64,9 +64,9 @@ export function MusicUploadForm({ busy, onUpload }: MusicUploadFormProps) {
           accept=".mp3,.wav,.flac,.m4a,audio/*"
           required
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          className="block w-full text-xs text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:text-white"
+          className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-xs file:text-white"
         />
-        <label className="flex items-start gap-2 text-xs leading-5 text-zinc-400">
+        <label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
           <input
             type="checkbox"
             checked={licenseConfirmed}

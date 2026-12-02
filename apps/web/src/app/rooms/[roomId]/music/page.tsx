@@ -44,24 +44,24 @@ export default function RoomMusicPage() {
       <section className="mx-auto max-w-5xl py-10">
         <Link
           href={`/rooms/${roomId}`}
-          className="inline-flex items-center gap-2 text-xs text-zinc-500 hover:text-white"
+          className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft size={14} /> Back to room
         </Link>
 
         <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-[.18em] text-[#fe6603]">
+            <p className="text-xs font-semibold tracking-[.18em] text-primary">
               THE SOUNDTRACK
             </p>
             <h1 className="mt-2 text-4xl font-semibold tracking-tight">
               Room music
             </h1>
-            <p className="mt-2 text-sm text-zinc-500">
+            <p className="mt-2 text-sm text-muted-foreground">
               Find a track, add it to the queue, and listen together.
             </p>
           </div>
-          <span className="rounded-full border border-white/10 px-3 py-2 text-xs text-zinc-400">
+          <span className="rounded-full border border-border px-3 py-2 text-xs text-muted-foreground">
             <Disc3 className="mr-2 inline" size={14} />
             {queue.length} queued
           </span>
@@ -75,7 +75,7 @@ export default function RoomMusicPage() {
             {error || liveError}
           </p>
         )}
-        <p className="mt-3 text-xs text-zinc-500">{onlineCount} listening now</p>
+        <p className="mt-3 text-xs text-muted-foreground">{onlineCount} listening now</p>
 
         {currentTrack?.provider === "YOUTUBE" &&
           playbackState &&
@@ -116,7 +116,7 @@ export default function RoomMusicPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-xs leading-5 text-zinc-600">
+        <p className="mt-6 text-xs leading-5 text-muted-foreground">
           YouTube plays in its official visible player. Spotify opens in Spotify
           and is not synchronized.
         </p>
