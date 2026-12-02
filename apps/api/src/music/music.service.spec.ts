@@ -34,12 +34,33 @@ describe('MusicService audio validation', () => {
 
 
 describe('MusicService playback authorization', () => {
-  it('rejects playback commands from non-host members before changing state', async () => {
+  it('allows any room member to pause and resume shared playback', async () => {
+    const now = new Date();
+    const tx = {
+      roomPlaybackState: {
+        findUnique: jest.fn()
+          .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 2 })
+          .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PAUSED', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 3 }),
+        upsert: jest.fn().mockImplementation(({ update }) => ({ ...update, version: update.version.increment === 1 ? 3 : 4 })),
+      },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PAUSE', expectedVersion: 2 })).resolves.toMatchObject({ status: 'PAUSED' });
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY', expectedVersion: 3 })).resolves.toMatchObject({ status: 'PLAYING' });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps skip, stop, and seek restricted to the host', async () => {
     const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
     const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
-    await expect(service.commandPlayback('room-id', 'member-id', { action: 'PLAY', expectedVersion: 0 }))
-      .rejects.toThrow(ForbiddenException);
-    expect(prisma.roomMember.findUnique).toHaveBeenCalledTimes(1);
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'NEXT', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'STOP', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
+    await expect(service.commandPlayback('room-id', 'member-id', { action: 'SEEK', positionMs: 1000, expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
   });
 });
 

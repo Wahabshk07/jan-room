@@ -193,7 +193,9 @@ export class MusicService {
 
   async commandPlayback(roomId: string, userId: string, dto: PlaybackCommandDto) {
     const member = await this.requireMember(roomId, userId);
-    if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can control playback');
+    if (member.role !== RoomMemberRole.HOST && !['PLAY', 'PAUSE'].includes(dto.action)) {
+      throw new ForbiddenException('Only the host can skip, stop, or seek playback');
+    }
 
     if (dto.action === 'PLAY' && dto.trackId) {
       const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });

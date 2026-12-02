@@ -20,6 +20,10 @@ describe('API deployment topology validation', () => {
     expect(validateEnvironment(required).API_REPLICAS).toBe(1);
   });
 
+  it('requires Resend credentials in production', () => {
+    expect(() => validateEnvironment({ ...required, NODE_ENV: 'production' })).toThrow(/RESEND_API_KEY is required/);
+  });
+
   it('fails fast when multiple API replicas are configured without a shared socket adapter', () => {
     process.env.API_REPLICAS = '2';
     expect(() => validateEnvironment(required)).toThrow(/requires one API replica/);

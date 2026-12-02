@@ -16,21 +16,22 @@ const environmentSchema = z.object({
   SPOTIFY_CLIENT_ID: z.string().optional(),
   SPOTIFY_CLIENT_SECRET: z.string().optional(),
   SPOTIFY_MARKET: z.string().length(2).default('PK'),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().min(3).default('Jam Room <onboarding@resend.dev>'),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
 });
 
 export function validateEnvironment(config: Record<string, unknown>) {
-  // ConfigModule's parsed .env values are merged with the real process environment.
-  // Prefer process.env so a local .env file cannot override injected deployment secrets.
-  const source = { ...config, ...process.env };
+  // Explicit input must win over the ambient process environment so callers and tests
+  // can validate a specific deployment configuration deterministically.
+  const source = { ...process.env, ...config };
   const result = environmentSchema.safeParse(source);
   if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`)
-      .join('; ');
+    const issues = result.error.issues.map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`).join('; ');
     throw new Error(`API environment validation failed: ${issues}`);
   }
+  if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send password reset emails');
   if (result.data.API_REPLICAS > 1) throw new Error('Jam Room currently requires one API replica; configure a shared Socket.IO Redis adapter before scaling horizontally');
   return result.data;
 }

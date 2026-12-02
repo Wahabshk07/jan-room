@@ -1,24 +1,29 @@
 import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
+  ConflictException, Injectable, Logger, UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { Prisma, UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { EmailService } from './email.service';
 
 const ACCESS_TOKEN_TTL = '15m';
 const REFRESH_TOKEN_DAYS = 30;
+const RESET_TOKEN_MINUTES = 30;
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly email: EmailService,
+    private readonly config: ConfigService,
   ) {}
 
   private hashToken(token: string) {
@@ -30,11 +35,8 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
     const session = await this.prisma.authSession.create({
       data: {
-        userId,
-        tokenHash: this.hashToken(refreshToken),
-        expiresAt,
-        userAgent: metadata?.userAgent?.slice(0, 512),
-        ipAddress: metadata?.ipAddress?.slice(0, 64),
+        userId, tokenHash: this.hashToken(refreshToken), expiresAt,
+        userAgent: metadata?.userAgent?.slice(0, 512), ipAddress: metadata?.ipAddress?.slice(0, 64),
       },
     });
     const user = await this.prisma.user.findUniqueOrThrow({
@@ -42,8 +44,7 @@ export class AuthService {
       select: { id: true, email: true, profile: { select: { displayName: true, avatarUrl: true } } },
     });
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, sid: session.id, email: user.email },
-      { expiresIn: ACCESS_TOKEN_TTL },
+      { sub: user.id, sid: session.id, email: user.email }, { expiresIn: ACCESS_TOKEN_TTL },
     );
     return { accessToken, refreshToken, expiresAt: session.expiresAt, user };
   }
@@ -52,16 +53,11 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existing) throw new ConflictException('An account with this email already exists');
-
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
     let user: { id: string };
     try {
       user = await this.prisma.user.create({
-        data: {
-          email,
-          passwordHash,
-          profile: { create: { displayName: dto.displayName.trim() } },
-        },
+        data: { email, passwordHash, profile: { create: { displayName: dto.displayName.trim() } } },
         select: { id: true },
       });
     } catch (error) {
@@ -76,34 +72,72 @@ export class AuthService {
   async login(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedException('Email or password is incorrect');
-    }
-    const valid = await argon2.verify(user.passwordHash, dto.password);
-    if (!valid) throw new UnauthorizedException('Email or password is incorrect');
+    if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Email or password is incorrect');
+    if (!await argon2.verify(user.passwordHash, dto.password)) throw new UnauthorizedException('Email or password is incorrect');
     return this.issueSession(user.id, metadata);
+  }
+
+  async forgotPassword(rawEmail: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: rawEmail.trim().toLowerCase() },
+      select: { id: true, email: true, status: true },
+    });
+    if (!user || user.status !== UserStatus.ACTIVE) return;
+
+    const recentRequest = await this.prisma.passwordResetToken.findFirst({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 60_000) } },
+      select: { id: true },
+    });
+    if (recentRequest) return;
+
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000);
+    await this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
+    await this.prisma.passwordResetToken.create({
+      data: { userId: user.id, tokenHash: this.hashToken(token), expiresAt },
+    });
+
+    const webUrl = this.config.get<string>('WEB_URL', 'http://localhost:3000').replace(/\/$/, '');
+    try {
+      await this.email.sendPasswordReset(user.email, `${webUrl}/reset-password?token=${encodeURIComponent(token)}`);
+    } catch (error) {
+      await this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } });
+      this.logger.error('Password reset email delivery failed', error instanceof Error ? error.message : undefined);
+    }
+  }
+
+  async resetPassword(token: string, password: string) {
+    const tokenHash = this.hashToken(token);
+    const now = new Date();
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    await this.prisma.$transaction(async (tx) => {
+      const reset = await tx.passwordResetToken.findUnique({ where: { tokenHash } });
+      if (!reset || reset.usedAt || reset.expiresAt <= now) {
+        throw new UnauthorizedException('This password reset link is invalid or has expired');
+      }
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: reset.id, usedAt: null, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (claimed.count !== 1) throw new UnauthorizedException('This password reset link is invalid or has expired');
+      await tx.user.update({ where: { id: reset.userId }, data: { passwordHash } });
+      await tx.authSession.updateMany({ where: { userId: reset.userId, revokedAt: null }, data: { revokedAt: now } });
+      await tx.passwordResetToken.deleteMany({ where: { userId: reset.userId, id: { not: reset.id } } });
+    });
   }
 
   async refresh(refreshToken?: string, metadata?: { userAgent?: string; ipAddress?: string }) {
     if (!refreshToken) throw new UnauthorizedException('Refresh session is missing');
     const tokenHash = this.hashToken(refreshToken);
     const existing = await this.prisma.authSession.findUnique({ where: { tokenHash } });
-    if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) {
-      throw new UnauthorizedException('Refresh session is invalid or expired');
-    }
-
+    if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) throw new UnauthorizedException('Refresh session is invalid or expired');
     const nextToken = randomBytes(48).toString('base64url');
     const nextHash = this.hashToken(nextToken);
     const now = new Date();
     const nextExpiry = new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
     const rotated = await this.prisma.authSession.updateMany({
       where: { id: existing.id, tokenHash, revokedAt: null, expiresAt: { gt: now } },
-      data: {
-        tokenHash: nextHash,
-        expiresAt: nextExpiry,
-        userAgent: metadata?.userAgent?.slice(0, 512),
-        ipAddress: metadata?.ipAddress?.slice(0, 64),
-      },
+      data: { tokenHash: nextHash, expiresAt: nextExpiry, userAgent: metadata?.userAgent?.slice(0, 512), ipAddress: metadata?.ipAddress?.slice(0, 64) },
     });
     if (rotated.count !== 1) throw new UnauthorizedException('Refresh session has already been used');
     const user = await this.prisma.user.findUnique({
@@ -114,30 +148,19 @@ export class AuthService {
       await this.prisma.authSession.updateMany({ where: { id: existing.id }, data: { revokedAt: now } });
       throw new UnauthorizedException('Account is not active');
     }
-    const accessToken = await this.jwt.signAsync(
-      { sub: user.id, sid: existing.id, email: user.email },
-      { expiresIn: ACCESS_TOKEN_TTL },
-    );
+    const accessToken = await this.jwt.signAsync({ sub: user.id, sid: existing.id, email: user.email }, { expiresIn: ACCESS_TOKEN_TTL });
     return { accessToken, refreshToken: nextToken, expiresAt: nextExpiry, user };
   }
 
   async logout(refreshToken?: string) {
     if (!refreshToken) return;
-    await this.prisma.authSession.updateMany({
-      where: { tokenHash: this.hashToken(refreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.prisma.authSession.updateMany({ where: { tokenHash: this.hashToken(refreshToken), revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        createdAt: true,
-        profile: { select: { displayName: true, avatarUrl: true, bio: true } },
-      },
+      select: { id: true, email: true, createdAt: true, profile: { select: { displayName: true, avatarUrl: true, bio: true } } },
     });
     if (!user) throw new UnauthorizedException();
     return user;

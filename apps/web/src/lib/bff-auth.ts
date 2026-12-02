@@ -70,3 +70,36 @@ export async function authProxy(request: NextRequest, action: "login" | "registe
     return NextResponse.json({ message: "Authentication service is temporarily unavailable" }, { status: 503 });
   }
 }
+
+
+export async function authActionProxy(request: NextRequest, action: "forgot-password" | "reset-password") {
+  const origin = normalizeOrigin(request.headers.get("origin"));
+  const trustedOrigins = new Set([
+    request.nextUrl.origin, process.env.WEB_URL, ...(process.env.CORS_ORIGINS ?? "").split(","),
+  ].map(normalizeOrigin).filter(Boolean));
+  if (origin && !trustedOrigins.has(origin)) {
+    return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
+  }
+  try {
+    const upstream = await fetch(`${API_URL}/api/v1/auth/${action}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(await request.json()),
+      cache: "no-store",
+    });
+    const data = await upstream.json().catch(() => ({ message: "Authentication service unavailable" }));
+    const response = NextResponse.json(data, {
+      status: upstream.status,
+      headers: { "Cache-Control": "no-store, private" },
+    });
+    if (action === "reset-password" && upstream.ok) {
+      response.cookies.set(COOKIE, "", {
+        httpOnly: true, secure: process.env.NODE_ENV === "production",
+        sameSite: "lax", path: "/api/bff/auth", maxAge: 0,
+      });
+    }
+    return response;
+  } catch {
+    return NextResponse.json({ message: "Authentication service is temporarily unavailable" }, { status: 503 });
+  }
+}
