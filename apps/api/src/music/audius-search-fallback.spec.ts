@@ -9,6 +9,7 @@ describe('MusicService Audius-first search', () => {
   beforeEach(() => {
     (MusicService as unknown as { negativeSearchCache: Map<string, number> }).negativeSearchCache.clear();
     (MusicService as unknown as { catalogSeedStartedAt: number }).catalogSeedStartedAt = 0;
+    (MusicService as unknown as { catalogSeedTask: Promise<void> | null }).catalogSeedTask = null;
   });
 
   it('does not call providers when the local catalog already has a match', async () => {
@@ -73,6 +74,23 @@ describe('MusicService Audius-first search', () => {
     expect(prisma.musicTrack.upsert).toHaveBeenCalledTimes(1);
     expect(cache.markCatalogSeedFresh).toHaveBeenCalledWith(6 * 60 * 60);
     expect(cache.releaseLock).toHaveBeenCalledWith('catalog-seed', 'lock-token');
+  });
+
+  it('waits for the initial Audius seed before returning an empty catalog page', async () => {
+    const tracks = [{ provider: 'AUDIUS', providerTrackId: 'first-track', title: 'First Track', artist: 'Artist', durationMs: 20_000, artworkUrl: null }];
+    const audius = Object.assign(jest.fn().mockResolvedValue([]), { trending: jest.fn().mockResolvedValue(tracks) });
+    const prisma = { musicTrack: {
+      findMany: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'seeded-track' }]),
+      count: jest.fn().mockResolvedValue(0),
+      upsert: jest.fn().mockResolvedValue({ id: 'seeded-track' }),
+    } };
+    const registry = { get: jest.fn((id: string) => id === 'AUDIUS' ? audius : undefined) };
+    const cache = { isCatalogSeedFresh: jest.fn().mockResolvedValue(false), acquireLock: jest.fn().mockResolvedValue({ available: true, token: 'seed-lock' }), markCatalogSeedFresh: jest.fn(), releaseLock: jest.fn() };
+    const service = new MusicService(prisma as never, {} as never, registry as never, {} as never, cache as never);
+
+    await expect(service.search({ q: '', limit: 20 }, 'user-id')).resolves.toEqual([{ id: 'seeded-track' }]);
+    expect(audius.trending).toHaveBeenCalledWith(30);
+    expect(prisma.musicTrack.findMany).toHaveBeenCalledTimes(2);
   });
 
   it('does not call YouTube when Audius returns tracks', async () => {
