@@ -88,6 +88,8 @@
 }
 
 @theme inline {
+  --color-brand-charcoal: var(--brand-charcoal);
+  --color-brand-indigo-soft: var(--brand-indigo-soft);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
