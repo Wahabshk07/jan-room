@@ -162,7 +162,6 @@ export class MusicService {
         { provider: MusicProvider.ROYALTY_FREE, storageKey: { not: null }, licenseName: { not: null }, licenseUrl: { not: null } },
         { provider: MusicProvider.UPLOAD, uploadedById: userId },
         { provider: MusicProvider.YOUTUBE, providerTrackId: { not: null } },
-        { provider: MusicProvider.AUDIUS, providerTrackId: { not: null } },
       ] },
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
