@@ -19,24 +19,24 @@ export function MusicLibraryPanel({
   onAdd,
 }: MusicLibraryPanelProps) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+    <section className="rounded-2xl border border-border bg-muted p-5">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-semibold">
           <Search size={16} className="text-orange-300" /> Music library
         </h2>
-        <span className="text-[10px] tracking-widest text-zinc-500">
+        <span className="text-[10px] tracking-widest text-muted-foreground">
           YOUTUBE · SPOTIFY · UPLOADS
         </span>
       </div>
 
       <div className="relative mt-5">
-        <Search size={15} className="absolute left-3 top-3.5 text-zinc-500" />
+        <Search size={15} className="absolute left-3 top-3.5 text-muted-foreground" />
         <input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search tracks or artists"
           aria-label="Search tracks or artists"
-          className="w-full rounded-xl border border-white/10 bg-black/20 py-3 pl-10 pr-4 text-sm outline-none focus:border-orange-400/50"
+          className="w-full rounded-xl border border-border bg-black/20 py-3 pl-10 pr-4 text-sm outline-none focus:border-orange-400/50"
         />
       </div>
 
@@ -48,7 +48,7 @@ export function MusicLibraryPanel({
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{track.title}</p>
-              <p className="mt-1 truncate text-xs text-zinc-500">
+              <p className="mt-1 truncate text-xs text-muted-foreground">
                 {track.artist || (track.provider === "UPLOAD" ? "Your upload" : "Royalty-free catalog")}
                 {" · "}
                 {track.provider.replace("_", " ")}
@@ -59,7 +59,7 @@ export function MusicLibraryPanel({
                 href={`https://open.spotify.com/track/${track.providerTrackId}`}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full border border-white/10 px-3 py-2 text-xs text-emerald-300 hover:bg-white/5"
+                className="rounded-full border border-border px-3 py-2 text-xs text-emerald-300 hover:bg-white/5"
               >
                 Open Spotify
               </a>
@@ -69,7 +69,7 @@ export function MusicLibraryPanel({
                 disabled={busy}
                 onClick={() => onAdd(track.id)}
                 aria-label={`Add ${track.title} to queue`}
-                className="rounded-full border border-white/10 p-2 text-orange-300 hover:bg-white/5 disabled:opacity-40"
+                className="rounded-full border border-border p-2 text-orange-300 hover:bg-white/5 disabled:opacity-40"
               >
                 <Plus size={16} />
               </button>
@@ -77,7 +77,7 @@ export function MusicLibraryPanel({
           </div>
         ))}
         {!tracks.length && (
-          <p className="py-8 text-center text-sm text-zinc-500">
+          <p className="py-8 text-center text-sm text-muted-foreground">
             <Disc3 className="mb-2 inline" size={16} />
             <br />
             No tracks found yet. Upload music you have rights to use.

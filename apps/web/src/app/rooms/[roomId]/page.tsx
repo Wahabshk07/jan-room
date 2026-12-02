@@ -17,13 +17,13 @@ export default function RoomDetailsPage() {
     <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12">
       <SiteHeader />
       <section className="mx-auto max-w-4xl py-10 sm:py-14">
-        <Link href="/rooms" className="inline-flex items-center gap-2 text-[11px] text-zinc-500 hover:text-white"><ArrowLeft size={14} /> Discover rooms</Link>
+        <Link href="/rooms" className="inline-flex items-center gap-2 text-[11px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Discover rooms</Link>
         {details.error && !details.room && <div role="alert" className="mt-10 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-300">{details.error} <Link href="/rooms" className="ml-2 underline">Browse rooms</Link></div>}
         {details.room && <>
           <RoomOverview room={details.room} roomId={roomId} isMember={details.isMember} isHost={details.isHost} busy={details.busy} inviteLink={details.inviteLink}
             onEdit={() => details.setEditing(true)} onInvite={() => void details.createInvite()} onJoin={() => void details.joinRoom()}
             onLeave={() => void details.leaveRoom()} onDelete={() => details.setConfirmDelete(true)} />
-          {details.error && <p role="alert" className="mt-5 rounded-xl border border-red-400/20 bg-red-400/[.07] px-4 py-3 text-[12px] text-red-200">{details.error}</p>}
+          {details.error && <p role="alert" className="mt-5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-[12px] text-destructive">{details.error}</p>}
           {details.editing && details.isHost && <RoomEditForm name={details.editName} description={details.editDescription} visibility={details.editVisibility} capacity={details.editCapacity} busy={details.busy}
             onNameChange={details.setEditName} onDescriptionChange={details.setEditDescription} onVisibilityChange={details.setEditVisibility}
             onCapacityChange={details.setEditCapacity} onSave={() => void details.updateRoom()} onCancel={() => details.setEditing(false)} />}

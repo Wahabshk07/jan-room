@@ -21,7 +21,7 @@ export function RoomChatPanel({ messages, onSendMessage }: RoomChatPanelProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[.025] p-5">
+    <section className="rounded-2xl border border-border bg-muted p-5">
       <h2 className="flex items-center gap-2 font-semibold">
         <MessageCircle size={16} className="text-orange-300" /> Room chat
       </h2>
@@ -32,7 +32,7 @@ export function RoomChatPanel({ messages, onSendMessage }: RoomChatPanelProps) {
               <span className="text-xs font-medium text-orange-200">
                 {message.user.profile?.displayName || "Listener"}
               </span>
-              <time className="text-[10px] text-zinc-600">
+              <time className="text-[10px] text-muted-foreground">
                 {new Date(message.createdAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -45,20 +45,20 @@ export function RoomChatPanel({ messages, onSendMessage }: RoomChatPanelProps) {
           </div>
         ))}
         {!messages.length && (
-          <p className="py-4 text-center text-xs text-zinc-500">
+          <p className="py-4 text-center text-xs text-muted-foreground">
             Say hello to everyone listening.
           </p>
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 flex gap-2 border-t border-white/[.08] pt-4">
+      <form onSubmit={handleSubmit} className="mt-4 flex gap-2 border-t border-border pt-4">
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           maxLength={1000}
           placeholder="Write a message…"
           aria-label="Chat message"
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-xs outline-none focus:border-orange-400/50"
+          className="min-w-0 flex-1 rounded-xl border border-border bg-black/20 px-3 py-3 text-xs outline-none focus:border-orange-400/50"
         />
         <button
           type="submit"
