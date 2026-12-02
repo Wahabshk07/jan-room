@@ -79,3 +79,21 @@ export class SpotifyAdapter implements MusicProviderAdapter {
     return this.token;
   }
 }
+
+
+@Injectable()
+export class AudiusAdapter implements MusicProviderAdapter {
+  readonly id = 'AUDIUS' as const;
+  constructor(private readonly config: ConfigService) {}
+  async search(query: string, limit: number): Promise<ProviderTrack[]> {
+    const apiKey = this.config.get<string>('AUDIUS_API_KEY');
+    if (!apiKey || !query.trim()) return [];
+    const url = new URL('https://api.audius.co/v1/tracks/search');
+    url.search = new URLSearchParams({ query: query.trim(), limit: String(Math.min(limit, 10)) }).toString();
+    const response = await fetch(url, { headers: { 'x-api-key': apiKey }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('Audius search failed: ' + response.status);
+    const payload = await response.json() as { data?: Array<{ id: string; title: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> };
+    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id, title: track.title, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
+  }
+  async getTrack(): Promise<ProviderTrack | null> { return null; }
+}
