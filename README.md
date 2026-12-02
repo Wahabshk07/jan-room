@@ -1,21 +1,109 @@
-# Jam Room
+# Jan Room
 
-A collaborative listening platform where people join public or private rooms and listen to the same music in sync.
+A collaborative listening platform where people join public or private rooms and listen to synchronized media together.
 
-## Stack
+> **Start here:** follow the diagrams, then open the README inside the folder you need. Every tracked directory has a local folder guide.
 
-- Web: Next.js App Router, React, TypeScript, Tailwind CSS
-- API: NestJS, REST, Socket.IO
-- Data: PostgreSQL, Prisma ORM, Redis
-- Workspace: pnpm + Turborepo
-- Shared contracts: TypeScript package for web and future React Native clients
+## Project map
 
-## Product rules
+| Area | Responsibility | Guide |
+|---|---|---|
+| Applications | Deployable web and API apps | [apps/](apps/README.md) |
+| API | REST, auth, rooms, music and realtime gateway | [apps/api/](apps/api/README.md) |
+| Web | Next.js UI and authentication BFF | [apps/web/](apps/web/README.md) |
+| Shared contracts | Client/server TypeScript contracts | [packages/contracts/](packages/contracts/README.md) |
+| Documentation | Architecture, implementation and operations | [docs/](docs/README.md) |
+| Automation | CI and load-test workflows | [.github/](.github/README.md) |
+| Tests | E2E and load-test tooling | [tests/](tests/README.md) |
 
-- Playback is server-authoritative and controlled by the room host.
-- Public and private rooms are supported.
-- Each client plays its own provider-authorized audio stream; the backend does not relay music.
-- Music provider selection requires explicit commercial and synchronized-listening rights.
+## Follow the workflows
+
+### Authentication and session lifecycle
+
+```mermaid
+flowchart TD
+ A[Browser login form] --> B[Next.js BFF auth route]
+ B --> C[NestJS Auth API]
+ C --> D[Validate credentials]
+ D --> E[Create server session]
+ E --> F[HttpOnly refresh cookie]
+ F --> G[Short-lived access data]
+ G --> H[Authenticated web session]
+```
+
+Code path: [login page](apps/web/src/app/login/README.md) → [BFF auth routes](apps/web/src/app/api/bff/auth/README.md) → [API auth feature](apps/api/src/auth/README.md).
+
+### Join a room and synchronize playback
+
+```mermaid
+flowchart TD
+ A[Room page] --> B[Web realtime hook]
+ B --> C[Socket.IO music namespace]
+ C --> D[Verify access token and active session]
+ D --> E[Authorize room membership]
+ E --> F[Load queue playback and messages]
+ F --> G[Join Socket.IO room]
+ G --> H[Receive room events]
+ I[Playback command] --> J[Validate membership and DTO]
+ J --> K[Persist versioned playback state]
+ K --> L[Broadcast committed snapshot]
+ L --> M[Clients reconcile local playback]
+```
+
+Code path: [room routes](apps/web/src/app/rooms/README.md) → [music hook](apps/web/src/hooks/README.md) → [API music feature](apps/api/src/music/README.md) → [social features](apps/api/src/social/README.md).
+
+### Data and runtime boundaries
+
+```mermaid
+flowchart LR
+ WEB[Next.js web] -->|REST and BFF| API[NestJS API]
+ WEB <-->|Socket.IO| RT[Music gateway]
+ API --> DB[(PostgreSQL via Prisma)]
+ RT --> DB
+ API --> REDIS[(Redis where configured)]
+ TYPES[Shared contracts] -. TypeScript types .-> WEB
+ TYPES -. TypeScript types .-> API
+```
+
+PostgreSQL owns durable application data. Socket.IO transports events; it is not the source of truth. Redis supports ephemeral coordination/rate limiting where configured.
+
+## Workflow navigation
+
+<details><summary><strong>Authentication and account recovery</strong></summary>
+
+- [Web routes](apps/web/src/app/README.md)
+- [BFF auth routes](apps/web/src/app/api/bff/auth/README.md)
+- [Web session helpers](apps/web/src/lib/README.md)
+- [API auth services and guards](apps/api/src/auth/README.md)
+- [Auth DTOs](apps/api/src/auth/dto/README.md)
+</details>
+
+<details><summary><strong>Rooms, invites and membership</strong></summary>
+
+- [Web room routes](apps/web/src/app/rooms/README.md)
+- [API rooms feature](apps/api/src/rooms/README.md)
+- [Room DTOs](apps/api/src/rooms/dto/README.md)
+- [Database schema and migrations](apps/api/prisma/README.md)
+</details>
+
+<details><summary><strong>Music, queue, playback and realtime</strong></summary>
+
+- [Room music page](apps/web/src/app/rooms/[roomId]/music/README.md)
+- [Realtime hook](apps/web/src/hooks/README.md)
+- [API music feature](apps/api/src/music/README.md)
+- [Playback DTOs](apps/api/src/music/dto/README.md)
+- [Social queue and chat](apps/api/src/social/README.md)
+</details>
+
+<details><summary><strong>Quality, operations and deployment</strong></summary>
+
+- [CI workflows](.github/workflows/README.md)
+- [Browser E2E tests](apps/web/e2e/README.md)
+- [Load test scenarios](tests/load/README.md)
+- [Architecture guides](docs/architecture/README.md)
+- [Operations runbooks](docs/operations/README.md)
+- [Deployment guide](DEPLOYMENT.md)
+</details>
 
 ## Local development
 
@@ -29,19 +117,18 @@ pnpm dev
 
 - Web: http://localhost:3000
 - API: http://localhost:4000/api/v1
-- API liveness: http://localhost:4000/api/v1/health
-- API readiness: http://localhost:4000/api/v1/health/ready
+- Liveness: http://localhost:4000/api/v1/health
+- Readiness: http://localhost:4000/api/v1/health/ready
 
-The API and web app read the root `.env`. Use unique random values for JWT secrets outside local development. Keep `API_REPLICAS=1`: Socket.IO currently uses the in-process adapter, so multiple API replicas are not supported until a shared Redis adapter is configured.
+Useful checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, and `pnpm --filter @jam-room/web test:e2e`.
 
-## Authentication endpoints
+## Architecture and safety notes
 
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/refresh`
-- `POST /api/v1/auth/logout`
-- `GET /api/v1/auth/me` (Bearer access token)
+- Refresh credentials are handled through the web BFF's HttpOnly cookie; do not move them into localStorage or client-persisted state.
+- Each client plays its own provider-authorized media; the API does not relay copyrighted audio.
+- Existing architecture docs describe host-only playback controls. Confirm current service authorization before changing or documenting playback permissions.
+- The current Socket.IO gateway uses the in-process adapter. Do not scale API replicas until a shared adapter and routing requirements are implemented and tested.
 
-Access tokens are short-lived and held in web application memory. Refresh tokens are opaque, rotated on use, stored hashed in PostgreSQL, and sent only through an HttpOnly cookie.
+## Folder documentation standard
 
-See `docs/architecture/overview.md`, `docs/architecture/phase-1.md`, `docs/implementation/phase-2.md`, `docs/implementation/phase-3.md`, and `docs/implementation/phase-4.md`.
+Each folder README explains purpose, direct files, child folders and a safe change workflow. When adding/moving a folder, update its README and links here. Diagrams must describe code that exists; label future designs as planned.

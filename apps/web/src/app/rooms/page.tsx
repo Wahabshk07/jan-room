@@ -1,12 +1,38 @@
 "use client";
-import Link from"next/link";import{useEffect,useState}from"react";import{useRouter}from"next/navigation";import{ArrowUpRight,LockKeyhole,Plus,Radio,Search,Users,X}from"lucide-react";import{SiteHeader}from"@/components/site-header";import{useAuth}from"@/components/auth-provider";import{Room,roomsRequest}from"@/lib/rooms-api";
-type RoomPage={items:Room[];pagination:{page:number;limit:number;total:number;totalPages:number}};
-export default function RoomsPage(){const{accessToken,user,loading}=useAuth();const router=useRouter();const[rooms,setRooms]=useState<Room[]>([]);const[search,setSearch]=useState("");const[busyId,setBusyId]=useState("");const[error,setError]=useState("");const[fetching,setFetching]=useState(true);const[page,setPage]=useState(1);const[total,setTotal]=useState(0);const[totalPages,setTotalPages]=useState(1);const[retryKey,setRetryKey]=useState(0);
-useEffect(()=>{const controller=new AbortController();const timer=window.setTimeout(async()=>{setFetching(true);try{const result=await roomsRequest<RoomPage>(`?page=${page}&limit=12&search=${encodeURIComponent(search)}`,null,{signal:controller.signal});if(controller.signal.aborted)return;setRooms(result.items);setTotal(result.pagination.total);setTotalPages(Math.max(1,result.pagination.totalPages));setError("");}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Could not load rooms.");}finally{if(!controller.signal.aborted)setFetching(false);}},260);return()=>{window.clearTimeout(timer);controller.abort();};},[page,search,retryKey]);
-async function join(id:string){if(!accessToken){router.push("/login");return;}setBusyId(id);setError("");try{await roomsRequest(`/${id}/join`,accessToken,{method:"POST"});router.push(`/rooms/${id}`);}catch(e){setError(e instanceof Error?e.message:"Could not join room.");}finally{setBusyId("");}}
-return <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12"><SiteHeader/><section className="py-12 sm:py-16"><div className="flex flex-col justify-between gap-6 border-b border-white/10 pb-9 sm:flex-row sm:items-end"><div><p className="jr-eyebrow">The community is listening</p><h1 className="jr-display mt-3 text-5xl sm:text-6xl">Explore rooms<span className="text-[#ff926d]">.</span></h1><p className="mt-4 max-w-xl text-[13px] leading-6 text-zinc-400">Find a room that sounds like your kind of night, or start one and set the tone yourself.</p></div>{!loading&&user&&<Link href="/rooms/new" className="jr-button-primary"><Plus size={16}/> Create a room</Link>}</div>
-<div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div className="relative w-full max-w-[460px]"><Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input aria-label="Search rooms" value={search} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Search room names or a mood..." className="jr-input pl-11 pr-11"/>{search&&<button type="button" aria-label="Clear search" onClick={()=>setSearch("")} className="absolute right-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-zinc-500 hover:bg-white/10 hover:text-white"><X size={14}/></button>}</div><p className="text-[11px] text-zinc-500">{fetching?"Finding your frequency…":`${total} ${total===1?"room":"rooms"} to explore`}</p></div>
-{error&&<div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/[.07] px-4 py-3 text-[13px] text-red-200"><span>{error}</span><button type="button" onClick={()=>setRetryKey(k=>k+1)} className="font-semibold underline underline-offset-4">Try again</button></div>}
-{fetching&&!rooms.length?<div aria-label="Loading rooms" className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[0,1,2,3,4,5].map(i=><div key={i} className="jr-panel h-[245px] animate-pulse p-4"><div className="h-32 rounded-xl bg-white/[.06]"/><div className="mt-5 h-4 w-1/2 rounded bg-white/[.06]"/><div className="mt-3 h-3 w-1/3 rounded bg-white/[.04]"/></div>)}</div>:<div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rooms.map(room=><article key={room.id} className="jr-panel group flex flex-col p-4 transition hover:-translate-y-1 hover:border-white/25"><div className="jr-room-art flex aspect-[1.75] items-end justify-between rounded-[13px] p-4"><span className="jr-display text-5xl text-white/90">{room.name.slice(0,1).toUpperCase()}</span><span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-2.5 py-1.5 text-[9px] font-bold tracking-[.13em] text-white/75">{room.visibility==="PRIVATE"?<LockKeyhole size={11}/>:<Radio size={11}/>} {room.visibility}</span></div><div className="flex-1 px-1 pt-4"><h2 className="text-[15px] font-semibold tracking-tight">{room.name}</h2><p className="mt-2 min-h-10 text-[12px] leading-5 text-zinc-500">{room.description||"A room for good music and good company."}</p></div><div className="mt-4 flex items-center justify-between border-t border-white/[.08] px-1 pt-3 text-[10px] text-zinc-500"><span className="truncate pr-2">Hosted by {room.host.displayName||"Jam Room member"}</span><span className="inline-flex shrink-0 items-center gap-1.5"><Users size={12}/>{room.memberCount}/{room.capacity}</span></div><button disabled={busyId===room.id||room.memberCount>=room.capacity} onClick={()=>void join(room.id)} className="jr-button-secondary mt-4 w-full !min-h-10 !rounded-[10px] !text-xs disabled:opacity-40">{room.memberCount>=room.capacity?"Room is full":busyId===room.id?"Joining…":"Join room"}<ArrowUpRight size={14}/></button></article>)}</div>}
-{!fetching&&!error&&!rooms.length&&<div className="jr-panel mt-7 px-6 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[.04] text-[#ff926d]"><Radio size={20}/></div><h2 className="jr-display mt-5 text-3xl">{search?"No rooms match that search.":"It’s quiet in here."}</h2><p className="mt-2 text-[12px] text-zinc-500">{search?"Try a different room name, or clear your search.":"Be the first to open a listening room."}</p>{search?<button type="button" onClick={()=>setSearch("")} className="mt-5 text-xs font-semibold text-[#ff926d]">Clear search</button>:user?<Link href="/rooms/new" className="jr-button-primary mt-5">Create the first room <Plus size={14}/></Link>:null}</div>}
-<div className="mt-9 flex items-center justify-between border-t border-white/10 pt-5 text-[11px] text-zinc-500"><span>{total?`Showing ${(page-1)*12+1}–${Math.min(page*12,total)} of ${total}`:" "}</span><div className="flex items-center gap-2"><button disabled={page<=1||fetching} onClick={()=>setPage(p=>p-1)} className="rounded-lg border border-white/10 px-3 py-2 hover:border-white/25 disabled:opacity-30">Previous</button><span className="px-2 tabular-nums">{page} / {totalPages}</span><button disabled={page>=totalPages||fetching} onClick={()=>setPage(p=>p+1)} className="rounded-lg border border-white/10 px-3 py-2 hover:border-white/25 disabled:opacity-30">Next</button></div></div></section></main>}
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { SiteHeader } from "@/components/site-header";
+import { useAuth } from "@/components/auth-provider";
+import { RoomCard } from "@/features/rooms/components/room-card";
+import { RoomDiscoveryControls } from "@/features/rooms/components/room-discovery-controls";
+import { RoomEmptyState, RoomLoadingState, RoomPagination } from "@/features/rooms/components/room-discovery-states";
+import { useRoomDiscovery } from "@/features/rooms/hooks/use-room-discovery";
+
+export default function RoomsPage() {
+  const { accessToken, user, loading } = useAuth();
+  const discovery = useRoomDiscovery(accessToken);
+  return (
+    <main className="mx-auto min-h-screen max-w-[1400px] px-5 pb-16 sm:px-8 lg:px-12">
+      <SiteHeader />
+      <section className="py-12 sm:py-16">
+        <header className="flex flex-col justify-between gap-6 border-b border-border pb-9 sm:flex-row sm:items-end">
+          <div>
+            <p className="jr-eyebrow">The community is listening</p>
+            <h1 className="jr-display mt-3 text-5xl sm:text-6xl">Explore rooms<span className="text-primary">.</span></h1>
+            <p className="mt-4 max-w-xl text-[13px] leading-6 text-muted-foreground">Find a room that sounds like your kind of night, or start one and set the tone yourself.</p>
+          </div>
+          {!loading && user && <Link href="/rooms/new" className="jr-button-primary"><Plus size={16} /> Create a room</Link>}
+        </header>
+        <RoomDiscoveryControls search={discovery.search} fetching={discovery.fetching} total={discovery.total} onSearchChange={discovery.updateSearch} />
+        {discovery.error && <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-[13px] text-destructive"><span>{discovery.error}</span><button type="button" onClick={discovery.retry} className="font-semibold underline underline-offset-4">Try again</button></div>}
+        {discovery.fetching && !discovery.rooms.length ? <RoomLoadingState /> : (
+          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {discovery.rooms.map((room) => <RoomCard key={room.id} room={room} busy={discovery.busyId === room.id} onJoin={(id) => void discovery.joinRoom(id)} />)}
+          </div>
+        )}
+        {!discovery.fetching && !discovery.error && !discovery.rooms.length && <RoomEmptyState search={discovery.search} authenticated={Boolean(user)} onRetry={discovery.retry} onClear={() => discovery.updateSearch("")} />}
+        <RoomPagination page={discovery.page} totalPages={discovery.totalPages} total={discovery.total} fetching={discovery.fetching} onPageChange={discovery.setPage} />
+      </section>
+    </main>
+  );
+}

@@ -1,4 +1,4 @@
-export type MusicProviderId = 'ROYALTY_FREE' | 'UPLOAD' | 'YOUTUBE' | 'SPOTIFY';
+export type MusicProviderId = 'ROYALTY_FREE' | 'UPLOAD' | 'YOUTUBE' | 'SPOTIFY' | 'AUDIUS';
 
 export interface ProviderTrack {
   provider: MusicProviderId;
@@ -13,5 +13,6 @@ export interface ProviderTrack {
 export interface MusicProviderAdapter {
   readonly id: MusicProviderId;
   search(query: string, limit: number): Promise<ProviderTrack[]>;
+  trending?(limit: number): Promise<ProviderTrack[]>;
   getTrack(providerTrackId: string): Promise<ProviderTrack | null>;
 }

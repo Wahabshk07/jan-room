@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getExpectedPlaybackPositionMs, getServerClockOffset } from "@/lib/room-playback";
 
 type Player = {
   loadVideoById(video: { videoId: string; startSeconds: number }): void;
@@ -43,10 +44,18 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
   }, [onEnded, videoId]);
 
   useEffect(() => {
-    serverOffsetRef.current = serverNow === undefined ? 0 : serverNow - Date.now();
+    serverOffsetRef.current = serverNow === undefined ? 0 : getServerClockOffset(serverNow);
   }, [serverNow]);
 
-  const targetTime = useCallback(() => Math.max(0, (positionMs + (status === "PLAYING" ? Date.now() + serverOffsetRef.current - new Date(anchorAt).getTime() : 0)) / 1000), [anchorAt, positionMs, status]);
+  const targetTime = useCallback(
+    () =>
+      getExpectedPlaybackPositionMs(
+        { positionMs, status, anchorAt, playbackRate: 1 },
+        Date.now(),
+        serverOffsetRef.current,
+      ) / 1000,
+    [anchorAt, positionMs, status],
+  );
 
   useEffect(() => {
     if (isYouTubeApiReady()) {
@@ -94,8 +103,8 @@ export function YouTubeRoomPlayer({ videoId, status, positionMs, anchorAt, versi
 
   useEffect(() => () => { player.current?.destroy(); player.current = null; }, []);
 
-  return <section className="mt-6 rounded-2xl border border-white/10 bg-white/[.025] p-4">
-    <p className="mb-3 text-xs font-semibold tracking-widest text-zinc-400">YOUTUBE · OFFICIAL PLAYER</p>
+  return <section className="mt-6 rounded-2xl border border-border bg-muted p-4">
+    <p className="mb-3 text-xs font-semibold tracking-widest text-muted-foreground">YOUTUBE · OFFICIAL PLAYER</p>
     <div className="aspect-video min-h-[270px] w-full overflow-hidden rounded-xl bg-black" ref={container} />
     <Script src="https://www.youtube.com/iframe_api" strategy="afterInteractive" onReady={createPlayer} />
   </section>;

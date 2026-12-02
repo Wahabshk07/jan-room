@@ -1,0 +1,24 @@
+# e2e
+
+> Folder guide · Path: `apps/web/e2e/`
+
+## Purpose
+
+Playwright end-to-end tests for visible authentication and room workflows.
+
+## Files
+
+- `auth.spec.ts` — Automated tests.
+- `rooms.spec.ts` — Automated tests.
+
+## Safe change workflow
+
+1. Read this guide and its parent guide.
+2. Keep responsibilities in their owning folder; avoid duplicating domain rules.
+3. Validate untrusted input and authorize on the server where applicable.
+4. Add/update tests for changed behavior.
+5. Update this guide and related diagrams when behavior or ownership changes.
+
+## Navigation
+
+- [Parent folder guide](../README.md)

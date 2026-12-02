@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { SpotifyAdapter, YouTubeAdapter } from './external-music.adapters';
+import { AudiusAdapter, SpotifyAdapter, YouTubeAdapter } from './external-music.adapters';
 
 describe('external music adapters', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -18,6 +18,17 @@ describe('external music adapters', () => {
   it('skips YouTube cleanly when no API key is configured', async () => {
     const adapter = new YouTubeAdapter({ get: () => undefined } as unknown as ConfigService);
     await expect(adapter.search('anything', 10)).resolves.toEqual([]);
+  });
+
+  it('searches Audius with the server-side API key and normalizes metadata', async () => {
+    const config = { get: (key: string) => key === 'AUDIUS_API_KEY' ? 'audius-key' : undefined } as unknown as ConfigService;
+    jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: 'a1', title: 'Song', duration: 182, user: { name: 'Artist' }, artwork: { '480x480': 'https://cdn.example/art.jpg' } }] }) } as unknown as Response);
+    await expect(new AudiusAdapter(config).search('song', 20)).resolves.toMatchObject([{ provider: 'AUDIUS', providerTrackId: 'a1', durationMs: 182000, playbackKind: 'DIRECT_AUDIO' }]);
+    expect(fetch).toHaveBeenCalledWith(expect.objectContaining({ search: expect.stringContaining('query=song') }), expect.objectContaining({ headers: { 'x-api-key': 'audius-key' } }));
+  });
+
+  it('skips Audius when no API key is configured', async () => {
+    await expect(new AudiusAdapter({ get: () => undefined } as unknown as ConfigService).search('song', 10)).resolves.toEqual([]);
   });
 
   it('uses cached Spotify client-credentials tokens for catalog search', async () => {

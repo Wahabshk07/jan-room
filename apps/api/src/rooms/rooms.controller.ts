@@ -53,6 +53,18 @@ export class RoomsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post(':roomId/transfer-ownership')
+  transferOwnership(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest, @Body('newHostId', ParseUUIDPipe) newHostId: string) {
+    return this.rooms.transferOwnership(roomId, request.user.userId, newHostId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete(':roomId/members/:memberUserId')
+  removeMember(@Param('roomId', ParseUUIDPipe) roomId: string, @Param('memberUserId', ParseUUIDPipe) memberUserId: string, @Req() request: AuthRequest) {
+    return this.rooms.removeMember(roomId, request.user.userId, memberUserId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post(':roomId/leave')
   leave(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() request: AuthRequest) {
     return this.rooms.leave(roomId, request.user.userId);

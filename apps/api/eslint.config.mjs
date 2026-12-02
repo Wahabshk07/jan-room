@@ -14,6 +14,6 @@ export default [
       globals: { ...globals.node, ...globals.jest },
     },
     plugins: { '@typescript-eslint': tsPlugin },
-    rules: { ...tsPlugin.configs.recommended.rules, '@typescript-eslint/no-explicit-any': 'off' },
+    rules: { ...tsPlugin.configs.recommended.rules },
   },
 ];
