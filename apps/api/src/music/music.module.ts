@@ -9,6 +9,7 @@ import { RoyaltyFreeAdapter } from './royalty-free.adapter';
 import { UploadAdapter } from './upload.adapter';
 import { AudiusAdapter, SpotifyAdapter, YouTubeAdapter } from './external-music.adapters';
 import { MusicGateway } from './music.gateway';
+import { MusicCatalogCacheService } from './music-catalog-cache.service';
 import { SocialModule } from '../social/social.module';
 
 @Module({
@@ -18,7 +19,7 @@ import { SocialModule } from '../social/social.module';
   })],
   controllers: [MusicController],
   providers: [
-    MusicService, MusicStorageService, MusicGateway, RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter, AudiusAdapter,
+    MusicService, MusicStorageService, MusicGateway, MusicCatalogCacheService, RoyaltyFreeAdapter, UploadAdapter, YouTubeAdapter, SpotifyAdapter, AudiusAdapter,
     {
       provide: MusicProviderRegistry,
       useFactory: (royalty: RoyaltyFreeAdapter, upload: UploadAdapter, youtube: YouTubeAdapter, spotify: SpotifyAdapter, audius: AudiusAdapter) => new MusicProviderRegistry([royalty, upload, youtube, spotify, audius]),
