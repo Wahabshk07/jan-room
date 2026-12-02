@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Room creation/listing, membership, invites and access rules. Controllers delegate to RoomsService.
+Room creation/listing, membership, ownership transfer, member removal, invitations and access rules. Membership mutations use serializable transactions with bounded retries.
 
 ## Files
 

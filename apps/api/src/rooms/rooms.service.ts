@@ -138,9 +138,11 @@ export class RoomsService {
   }
 
   async update(roomId: string, userId: string, dto: UpdateRoomDto) {
-    await this.requireHost(roomId, userId);
     try {
       const updated = await this.serializable(async (tx) => {
+        const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+        if (!host) throw new NotFoundException('Room not found');
+        if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can perform this action');
         if (dto.capacity !== undefined) {
           const capacityUpdate = await tx.room.updateMany({
             where: { id: roomId, memberCount: { lte: dto.capacity } },
@@ -168,9 +170,44 @@ export class RoomsService {
   }
 
   async delete(roomId: string, userId: string) {
-    await this.requireHost(roomId, userId);
-    await this.prisma.room.delete({ where: { id: roomId } });
-    return { success: true };
+    return this.serializable(async (tx) => {
+      const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (!host) throw new NotFoundException('Room not found');
+      if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can perform this action');
+      await tx.room.delete({ where: { id: roomId } });
+      return { success: true };
+    });
+  }
+
+  async transferOwnership(roomId: string, userId: string, newHostId: string) {
+    return this.serializable(async (tx) => {
+      const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (!host) throw new NotFoundException('Room not found');
+      if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can transfer ownership');
+      const target = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId: newHostId } }, select: { id: true } });
+      if (!target) throw new NotFoundException('The new host must already be a room member');
+      if (newHostId === userId) return { success: true, hostId: userId };
+      await tx.roomMember.update({ where: { roomId_userId: { roomId, userId } }, data: { role: RoomMemberRole.MEMBER } });
+      await tx.roomMember.update({ where: { roomId_userId: { roomId, userId: newHostId } }, data: { role: RoomMemberRole.HOST } });
+      await tx.room.update({ where: { id: roomId }, data: { createdById: newHostId } });
+      return { success: true, hostId: newHostId };
+    });
+  }
+
+  async removeMember(roomId: string, userId: string, memberUserId: string) {
+    return this.serializable(async (tx) => {
+      const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (!host) throw new NotFoundException('Room not found');
+      if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can remove members');
+      if (memberUserId === userId) throw new ConflictException('The host cannot remove themselves; transfer ownership or delete the room');
+      const target = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId: memberUserId } }, select: { id: true, role: true } });
+      if (!target) throw new NotFoundException('Room member not found');
+      if (target.role === RoomMemberRole.HOST) throw new ConflictException('The room host cannot be removed');
+      await tx.roomMember.delete({ where: { id: target.id } });
+      const updated = await tx.room.updateMany({ where: { id: roomId, memberCount: { gt: 1 } }, data: { memberCount: { decrement: 1 } } });
+      if (updated.count !== 1) throw new ConflictException('Room membership count is inconsistent');
+      return { success: true };
+    });
   }
 
   async joinPublic(roomId: string, userId: string) {
@@ -202,7 +239,8 @@ export class RoomsService {
       if (!member) throw new NotFoundException('Membership not found');
       if (member.role === RoomMemberRole.HOST) throw new ConflictException('The host must transfer ownership or delete the room before leaving');
       await tx.roomMember.delete({ where: { id: member.id } });
-      await tx.room.update({ where: { id: roomId }, data: { memberCount: { decrement: 1 } } });
+      const updated = await tx.room.updateMany({ where: { id: roomId, memberCount: { gt: 1 } }, data: { memberCount: { decrement: 1 } } });
+      if (updated.count !== 1) throw new ConflictException('Room membership count is inconsistent');
       return { success: true };
     });
   }
@@ -228,18 +266,16 @@ export class RoomsService {
   }
 
   async createInvite(roomId: string, userId: string, dto: CreateInviteDto) {
-    await this.requireHost(roomId, userId);
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + dto.expiresInMinutes * 60_000);
-    const invite = await this.prisma.roomInvite.create({
-      data: {
-        roomId,
-        createdById: userId,
-        tokenHash: this.hashInvite(token),
-        expiresAt,
-        maxUses: dto.maxUses ?? null,
-      },
-      select: { id: true, expiresAt: true, maxUses: true },
+    const invite = await this.serializable(async (tx) => {
+      const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (!host) throw new NotFoundException('Room not found');
+      if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can create invitations');
+      return tx.roomInvite.create({
+        data: { roomId, createdById: userId, tokenHash: this.hashInvite(token), expiresAt, maxUses: dto.maxUses ?? null },
+        select: { id: true, expiresAt: true, maxUses: true },
+      });
     });
     return { id: invite.id, token, expiresAt: invite.expiresAt, maxUses: invite.maxUses };
   }
@@ -302,12 +338,13 @@ export class RoomsService {
   }
 
   async revokeInvite(roomId: string, inviteId: string, userId: string) {
-    await this.requireHost(roomId, userId);
-    const result = await this.prisma.roomInvite.updateMany({
-      where: { id: inviteId, roomId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    return this.serializable(async (tx) => {
+      const host = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
+      if (!host) throw new NotFoundException('Room not found');
+      if (host.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can revoke invitations');
+      const result = await tx.roomInvite.updateMany({ where: { id: inviteId, roomId, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (!result.count) throw new NotFoundException('Invitation not found');
+      return { success: true };
     });
-    if (!result.count) throw new NotFoundException('Invitation not found');
-    return { success: true };
   }
 }

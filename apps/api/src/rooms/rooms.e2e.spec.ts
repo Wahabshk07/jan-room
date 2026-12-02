@@ -40,6 +40,23 @@ describe('Rooms HTTP integration', () => {
 
   afterAll(async () => app.close());
 
+  it('serializes concurrent joins at the room capacity boundary', async () => {
+    const created = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`).send({ name: 'Concurrent capacity', capacity: 2 }).expect(201);
+    const roomId = created.body.id as string;
+    const results = await Promise.all([
+      request(server).post(`/api/v1/rooms/${roomId}/join`).set('Authorization', `Bearer ${memberToken}`),
+      request(server).post(`/api/v1/rooms/${roomId}/join`).set('Authorization', `Bearer ${secondMemberToken}`),
+      request(server).post(`/api/v1/rooms/${roomId}/join`).set('Authorization', `Bearer ${thirdMemberToken}`),
+    ]);
+    expect(results.filter((result) => result.status === 201)).toHaveLength(1);
+    expect(results.filter((result) => result.status === 409)).toHaveLength(2);
+    await request(server).get(`/api/v1/rooms/${roomId}/members`).set('Authorization', `Bearer ${hostToken}`)
+      .expect(200).expect(({ body }) => expect(body).toHaveLength(2));
+    await request(server).get(`/api/v1/rooms/${roomId}`).set('Authorization', `Bearer ${hostToken}`)
+      .expect(200).expect(({ body }) => expect(body.memberCount).toBe(2));
+  });
+
   it('creates, discovers, joins, invites, enforces host permissions and deletes rooms', async () => {
     await request(server).post('/api/v1/rooms').send({ name: 'Unauthenticated room' }).expect(401);
     await request(server).post('/api/v1/rooms')
@@ -78,6 +95,23 @@ describe('Rooms HTTP integration', () => {
 
     await request(server).post(`/api/v1/rooms/${roomId}/leave`)
       .set('Authorization', `Bearer ${hostToken}`).expect(409);
+    await request(server).delete(`/api/v1/rooms/${roomId}/members/00000000-0000-4000-8000-000000000000`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(404);
+
+    const transferableRoom = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`).send({ name: 'Transfer ownership', capacity: 3 }).expect(201);
+    const transferableId = transferableRoom.body.id as string;
+    await request(server).post(`/api/v1/rooms/${transferableId}/join`).set('Authorization', `Bearer ${memberToken}`).expect(201);
+    const memberId = (await request(server).get('/api/v1/auth/me').set('Authorization', `Bearer ${memberToken}`)).body.id;
+    await request(server).post(`/api/v1/rooms/${transferableId}/transfer-ownership`)
+      .set('Authorization', `Bearer ${hostToken}`).send({ newHostId: memberId }).expect(201);
+    await request(server).patch(`/api/v1/rooms/${transferableId}`)
+      .set('Authorization', `Bearer ${memberToken}`).send({ name: 'New host owns it' }).expect(200);
+    const oldHostId = (await request(server).get('/api/v1/auth/me').set('Authorization', `Bearer ${hostToken}`)).body.id;
+    await request(server).delete(`/api/v1/rooms/${transferableId}/members/${oldHostId}`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200);
+    await request(server).get(`/api/v1/rooms/${transferableId}/members`).set('Authorization', `Bearer ${memberToken}`)
+      .expect(200).expect(({ body }) => expect(body).toHaveLength(1));
 
     const privateRoom = await request(server).post('/api/v1/rooms')
       .set('Authorization', `Bearer ${hostToken}`)
