@@ -28,14 +28,20 @@ function rotateCookie(response: NextResponse, upstream: Response) {
   });
 }
 
+function normalizeOrigin(value: string | null | undefined) {
+  return value?.trim().replace(/\/$/, "") ?? "";
+}
+
 export async function authProxy(request: NextRequest, action: "login" | "register" | "refresh" | "logout") {
-  const origin = request.headers.get("origin");
+  // Same-origin BFF calls may omit Origin; when present it must match a trusted host
+  // (LAN IP, localhost, or a forwarded/tunnel URL that differs from nextUrl.origin).
+  const origin = normalizeOrigin(request.headers.get("origin"));
   const trustedOrigins = new Set([
     request.nextUrl.origin,
     process.env.WEB_URL,
     ...(process.env.CORS_ORIGINS ?? "").split(","),
-  ].map((value) => value?.trim().replace(/\/$/, "")).filter(Boolean));
-  if (!origin || !trustedOrigins.has(origin.replace(/\/$/, ""))) {
+  ].map(normalizeOrigin).filter(Boolean));
+  if (origin && !trustedOrigins.has(origin)) {
     return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
   }
 
