@@ -2,15 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import { authenticatedFetch, refreshSession } from "@/lib/auth-session";
-import { getExpectedPlaybackPositionMs, getServerClockOffset } from "@/lib/room-playback";
+import { refreshSession } from "@/lib/auth-session";
+import { useRoomAudioPlayback } from "./use-room-audio-playback";
 
-export type RoomPlaybackState = {
-  roomId: string; trackId: string | null; status: "PLAYING" | "PAUSED" | "STOPPED";
-  positionMs: number; anchorAt: string; playbackRate: number; version: number; serverNow?: number;
-};
-export type RoomMusicQueueItem = { id: string; position: number; track: { id: string; title: string; artist: string | null; provider: string; providerTrackId: string | null; durationMs: number } };
-export type RoomChatMessage = { id: string; roomId: string; userId: string; content: string; createdAt: string; user: { id: string; profile: { displayName: string | null; avatarUrl: string | null } | null } };
+import type { RoomChatMessage, RoomMusicQueueItem, RoomPlaybackState } from "./room-music.types";
+export type { RoomChatMessage, RoomMusicQueueItem, RoomPlaybackState } from "./room-music.types";
 type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState; messages: RoomChatMessage[] } };
 type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
 
@@ -18,12 +14,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "develo
 
 export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: RoomMusicQueueItem[]) => void) {
   const socketRef = useRef<Socket | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
-  const trackRef = useRef<string | null>(null);
   const versionRef = useRef(0);
-  const syncSequenceRef = useRef(0);
-  const serverOffsetRef = useRef(0);
   const playbackRef = useRef<RoomPlaybackState | null>(null);
   const queueRef = useRef<RoomMusicQueueItem[]>([]);
   const [playbackState, setPlaybackState] = useState<RoomPlaybackState | null>(null);
@@ -34,68 +25,27 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
 
-  const sync = useCallback(async (state: RoomPlaybackState) => {
-    if (state.version < versionRef.current) return;
-    const syncSequence = ++syncSequenceRef.current;
-    versionRef.current = state.version;
-    playbackRef.current = state;
-    setPlaybackState(state);
-    if (typeof state.serverNow === 'number') {
-      serverOffsetRef.current = getServerClockOffset(state.serverNow);
-    }
-    setPlaying(state.status === "PLAYING");
-    if (!state.trackId || state.status === "STOPPED") {
-      audioRef.current?.pause();
-      if (audioRef.current) audioRef.current.currentTime = 0;
-      trackRef.current = null;
-      return;
-    }
-    const selected = queueRef.current.find(item => item.track.id === state.trackId)?.track;
-    if (selected?.provider === "YOUTUBE") {
-      audioRef.current?.pause();
-      audioRef.current = null;
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
-      trackRef.current = state.trackId;
-      return;
-    }
-    const position = getExpectedPlaybackPositionMs(
-      state,
-      Date.now(),
-      serverOffsetRef.current,
-    ) / 1000;
-    if (trackRef.current !== state.trackId || !audioRef.current) {
-      const response = await authenticatedFetch(API + "/api/v1/rooms/" + roomId + "/music/tracks/" + state.trackId + "/audio", {
-        cache: "no-store", credentials: "omit",
-      }, accessToken);
-      if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
-      if (!response.ok) {
-        setError("This track does not have a direct audio asset or requires its provider's official player.");
-        return;
-      }
-      const blob = await response.blob();
-      if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) return;
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = URL.createObjectURL(blob);
-      audioRef.current = new Audio(audioUrlRef.current);
-      trackRef.current = state.trackId;
-      audioRef.current.onended = () => {
-        const latest = playbackRef.current;
-        if (!latest || latest.status !== "PLAYING" || latest.trackId !== trackRef.current) return;
-        socketRef.current?.emit("playback:command", {
-          roomId, command: { action: "NEXT", expectedVersion: latest.version },
-        });
-      };
-    }
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (Number.isFinite(position) && Math.abs(audio.currentTime - position) > 1.5) audio.currentTime = position;
-    if (state.status === "PLAYING") {
-      try { await audio.play(); } catch { setError("Browser playback was blocked. Press play to continue."); }
-    } else {
-      audio.pause();
-    }
-  }, [accessToken, roomId]);
+  const { syncAudio } = useRoomAudioPlayback({
+    roomId,
+    accessToken,
+    queueRef,
+    socketRef,
+    playbackRef,
+    versionRef,
+    onError: setError,
+  });
+
+  const sync = useCallback(
+    async (state: RoomPlaybackState) => {
+      if (state.version < versionRef.current) return;
+      versionRef.current = state.version;
+      playbackRef.current = state;
+      setPlaybackState(state);
+      setPlaying(state.status === "PLAYING");
+      await syncAudio(state);
+    },
+    [syncAudio],
+  );
 
   useEffect(() => {
     if (!enabled || !accessToken) return;
@@ -148,32 +98,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     return () => {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
-      syncSequenceRef.current += 1;
-      audioRef.current?.pause();
-      audioRef.current = null;
-      trackRef.current = null;
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
     };
   }, [accessToken, enabled, publishQueue, roomId, sync]);
 
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      const state = playbackRef.current;
-      const audio = audioRef.current;
-      if (!state || state.status !== "PLAYING" || !audio) return;
-      const expected = getExpectedPlaybackPositionMs(
-        state,
-        Date.now(),
-        serverOffsetRef.current,
-      ) / 1000;
-      const drift = expected - audio.currentTime;
-      if (Number.isFinite(drift) && Math.abs(drift) > 0.4) {
-        audio.currentTime += Math.sign(drift) * Math.min(Math.abs(drift), 0.25);
-      }
-    }, 5000);
-    return () => window.clearInterval(interval);
-  }, []);
 
   const sendPlayback = useCallback((action: "PLAY" | "PAUSE" | "NEXT", trackId?: string) => {
     return new Promise<boolean>((resolve) => {

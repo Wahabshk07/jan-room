@@ -1,59 +1,56 @@
 # Refactoring roadmap
 
-This roadmap is based on the current `main` branch after PRs #21–#23.
+This roadmap tracks the incremental architecture work for Jan Room. The first two slices are implemented across PRs #24 and #25.
 
 ## Goals
 
 - Preserve current product behavior while improving module boundaries.
 - Keep every frontend source file at or below 300 physical lines.
-- Make the line limit meaningful by keeping source consistently formatted.
 - Separate rendering, state orchestration, network access, and realtime playback concerns.
-- Add focused tests around extracted behavior before changing implementation details.
+- Add focused regression coverage before changing behavior.
 - Avoid abstractions that only move code without reducing coupling.
 
-## Audit findings
+## Completed slices
 
-1. The 300-line ESLint rule is active in `apps/web/eslint.config.mjs`, but several pages are compressed into unusually long physical lines. Physical line count alone therefore does not currently measure module complexity well.
-2. `useRoomMusicSocket` currently coordinates Socket.IO lifecycle, room presence, chat delivery, playback commands, audio asset loading, and audio drift correction.
-3. `useRoomMusicSocket` and `YouTubeRoomPlayer` independently calculate server-clock offsets and expected playback positions. This duplicates domain logic and can cause player synchronization to diverge.
-4. `useRoomMusicPage` combines music search caching/debouncing, API access, upload/queue mutations, and page state. These are separable concerns, but should be extracted incrementally with behavior tests.
-5. The room discovery and room details pages combine data loading, mutations, state, and large JSX views. They are candidates for feature hooks and presentational components.
+### Slice 1 — Shared domain logic and API boundaries (PR #24)
 
-## Implementation phases
+- Centralized server-clock offset and expected playback-position calculations.
+- Native audio and YouTube now use the same playback clock calculation.
+- Extracted room-music API requests, search cache, and in-flight request deduplication into a service.
+- Preserved API and Socket.IO contracts.
 
-### Phase 1 — Shared domain logic (in progress)
+### Slice 2 — Realtime media and music feature boundaries (PR #25)
 
-- Centralize server-clock offset and expected playback-position calculations.
-- Use the same calculation for native audio and the YouTube player.
-- Keep the existing socket protocol, API requests, UI, and playback commands unchanged.
+- Extracted native audio loading, object URL lifecycle, ended-track handling, and drift correction into `useRoomAudioPlayback`.
+- Kept socket connection, room membership, chat, presence, and playback event orchestration in `useRoomMusicSocket`.
+- Moved shared realtime payload types into `room-music.types.ts`.
+- Extracted music library search/debounce/upload behavior into `useMusicLibrary`.
+- Extracted queue add/remove/vote mutations into `useRoomQueue`.
+- Kept `useRoomMusicPage` as the feature composition hook.
 
-### Phase 2 — Realtime separation
+## Remaining slices
 
-- Separate socket connection/auth renewal and event subscription from media playback.
-- Give audio asset lifecycle and drift correction a focused hook.
-- Keep queue, chat, and presence state independently testable.
-- Add tests for reconnect, stale playback versions, duplicate messages, track changes, and cleanup.
+### Slice 3 — Room page composition
 
-### Phase 3 — Music feature separation
-
-- Extract the music API client and search cache from `useRoomMusicPage`.
-- Separate search/debounce state from queue/upload mutations.
-- Keep page orchestration small and make mutation outcomes explicit.
-- Test cache expiry, in-flight request deduplication, upload failures, and queue updates.
-
-### Phase 4 — Room pages and UI composition
-
-- Extract room discovery query state and join mutations into a feature hook.
-- Split room cards, empty/loading/error states, and pagination into focused components.
-- Split room details into overview, edit form, member list, invitation management, and confirmation dialog.
+- Extract room discovery query and join state into a focused hook.
+- Split room cards, empty/loading/error states, and pagination into presentational components.
+- Extract room-details data loading and mutations from the route.
+- Split room details into overview, edit form, member list, invitation management, and delete confirmation components.
 - Keep route files as thin composition boundaries.
 
-### Phase 5 — Quality guardrails
+### Slice 4 — Quality guardrails and formatting
 
-- Format existing frontend files so the physical 300-line rule cannot be bypassed by compressed one-line source.
-- Add targeted function-complexity and function-length checks only after auditing current violations.
-- Keep lint, typecheck, API tests, production builds, and Playwright E2E as required validation.
-- Review bundle/client boundaries and remove unnecessary client components only where behavior permits.
+- Format compressed frontend source so physical line limits measure real complexity rather than minified lines.
+- Keep every frontend source file at or below 300 lines after formatting and extraction.
+- Add function complexity/length checks after measuring and resolving current violations.
+- Add focused unit coverage for playback clock, search cache, queue mutations, and realtime lifecycle where test infrastructure supports it.
+
+### Slice 5 — Final architecture and performance review
+
+- Review client/server component boundaries and remove unnecessary client components only where behavior permits.
+- Check render churn, duplicate requests, cache lifecycle, and bundle impact.
+- Review reconnect, stale playback version, track changes, and resource cleanup.
+- Verify lint, typecheck, API tests, production builds, Docker builds, and Playwright E2E.
 
 ## Working rules
 
@@ -61,5 +58,5 @@ This roadmap is based on the current `main` branch after PRs #21–#23.
 - Do not change API contracts or Socket.IO event names as part of structural refactoring.
 - Do not suppress lint rules to make a refactor pass.
 - Do not split files into arbitrary fragments just to meet line limits.
-- Every extracted module must have a clear responsibility and a stable public interface.
+- Every extracted module must have a clear responsibility and stable public interface.
 - Merge only after CI and relevant regression tests pass.
