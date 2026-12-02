@@ -21,6 +21,7 @@ export class MusicCatalogCacheService implements OnModuleDestroy {
       enableOfflineQueue: false,
       retryStrategy: () => null,
     });
+    this.redis.on('error', () => undefined);
   }
 
   private key(namespace: string, value: string): string {
