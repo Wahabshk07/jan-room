@@ -1,19 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
 import { authenticatedFetch } from "@/lib/auth-session";
 import type { MusicQueueItem, MusicTrack, UploadTrackInput } from "../types";
-
-const API =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === "development"
-    ? "http://localhost:4000"
-    : "https://api-production-7a4c9033.up.railway.app");
-
-const SEARCH_CACHE_TTL = 30_000;
-const searchCache = new Map<string, { expiresAt: number; tracks: MusicTrack[] }>();
-const pendingSearches = new Map<string, Promise<MusicTrack[]>>();
+import { clearMusicSearchCache, createMusicApiClient } from "../services/music-api";
 
 export function useRoomMusicPage(
   roomId: string,
@@ -26,6 +17,10 @@ export function useRoomMusicPage(
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { request, fetchTracks } = useMemo(
+    () => createMusicApiClient(accessToken),
+    [accessToken],
+  );
 
   const {
     onlineCount,
@@ -42,71 +37,6 @@ export function useRoomMusicPage(
   const currentTrack = queue.find(
     (item) => item.track.id === playbackState?.trackId,
   )?.track;
-
-  const request = useCallback(
-    async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-      if (!accessToken) {
-        throw new Error("Please sign in to use the room music library.");
-      }
-
-      const response = await authenticatedFetch(
-        `${API}/api/v1/${path}`,
-        {
-          ...init,
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            ...(init.headers ?? {}),
-          },
-          credentials: "omit",
-          cache: "no-store",
-        },
-        accessToken,
-      );
-      const body = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(body?.message ?? "The request could not be completed.");
-      }
-
-      return body as T;
-    },
-    [accessToken],
-  );
-
-  const fetchTracks = useCallback(
-    (search: string) => {
-      if (!accessToken) return Promise.resolve([] as MusicTrack[]);
-
-      const key = `${accessToken}:${search.trim().toLowerCase()}`;
-      const cached = searchCache.get(key);
-      if (cached && cached.expiresAt > Date.now()) {
-        return Promise.resolve(cached.tracks);
-      }
-
-      const pending = pendingSearches.get(key);
-      if (pending) return pending;
-
-      const requestPromise = request<MusicTrack[]>(
-        `music/tracks?q=${encodeURIComponent(search)}&limit=50`,
-      )
-        .then((result) => {
-          searchCache.set(key, {
-            tracks: result,
-            expiresAt: Date.now() + SEARCH_CACHE_TTL,
-          });
-          if (searchCache.size > 100) {
-            const oldestKey = searchCache.keys().next().value;
-            if (oldestKey) searchCache.delete(oldestKey);
-          }
-          return result;
-        })
-        .finally(() => pendingSearches.delete(key));
-
-      pendingSearches.set(key, requestPromise);
-      return requestPromise;
-    },
-    [accessToken, request],
-  );
 
   const loadTracks = useCallback(
     async (search = debouncedQuery) => {
@@ -159,7 +89,7 @@ export function useRoomMusicPage(
       form.set("artist", input.artist);
       form.set("licenseConfirmed", "true");
       await request("music/uploads", { method: "POST", body: form });
-      searchCache.clear();
+      clearMusicSearchCache();
       await loadTracks(debouncedQuery);
       return true;
     } catch (cause) {
