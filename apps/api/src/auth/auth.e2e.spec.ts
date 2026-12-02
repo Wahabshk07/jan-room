@@ -38,6 +38,16 @@ describe('Authentication HTTP flow (integration)', () => {
     await app?.close();
   });
 
+  it('returns the same password reset confirmation for an unknown email', async () => {
+    await request(server!)
+      .post('/api/v1/auth/forgot-password')
+      .send({ email: `missing-${randomUUID()}@example.com` })
+      .expect(201)
+      .expect(({ body }) => expect(body.message).toBe(
+        'If an account exists for that email, a password reset link has been sent.',
+      ));
+  });
+
   it('registers, authenticates, rotates refresh sessions, and logs out', async () => {
     const email = `ci-${randomUUID()}@example.com`;
     const password = 'JamRoom-test-password-2026';
