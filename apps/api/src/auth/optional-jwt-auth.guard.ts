@@ -4,11 +4,11 @@ import { AuthGuard } from '@nestjs/passport';
 @Injectable()
 export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
   handleRequest<TUser = { userId: string; email: string }>(
-    err: any,
-    user: any,
-    _info: any,
+    err: unknown,
+    user: unknown,
+    _info: unknown,
     _context: ExecutionContext,
-    _status?: any,
+    _status?: unknown,
   ): TUser {
     void _info;
     void _context;

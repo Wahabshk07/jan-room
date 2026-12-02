@@ -48,7 +48,7 @@ describe('SocialService stable message pagination', () => {
 
     await service.messages('room-id', 'user-id', '2026-12-01T10:00:00.000Z', '123e4567-e89b-42d3-a456-426614174000');
 
-    expect((service as any).prisma.roomMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    expect(service['prisma'].roomMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: {
         roomId: 'room-id',
         OR: [

@@ -3,7 +3,7 @@ import { MusicService } from './music.service';
 
 describe('MusicService audio validation', () => {
   const service = Object.create(MusicService.prototype) as MusicService;
-  const detect = (service as any).detectAudio.bind(service) as (buffer: Buffer) => unknown;
+  const detect = (buffer: Buffer) => service['detectAudio'](buffer);
 
   it('accepts MP3 ID3 headers', () => {
     expect(detect(Buffer.from('ID3payload'))).toEqual({ extension: 'mp3', mime: 'audio/mpeg' });
