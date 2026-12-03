@@ -37,6 +37,7 @@ describe('MusicService playback authorization', () => {
   it('allows any room member to pause and resume shared playback', async () => {
     const now = new Date();
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn()
           .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 2 })
@@ -91,6 +92,7 @@ describe('MusicService playback concurrency', () => {
   it('reads and writes playback state inside a serializable transaction', async () => {
     const snapshot = { roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', version: 1 };
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn().mockResolvedValue(snapshot),
@@ -122,6 +124,7 @@ describe('MusicService playback concurrency', () => {
 describe('MusicService playback version guard', () => {
   it('rejects a command based on a stale playback version without writing', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 4 }),
         upsert: jest.fn(),
@@ -144,6 +147,7 @@ describe('MusicService playback version guard', () => {
 describe('MusicService playback transitions', () => {
   it('rejects pausing when no track is actively playing', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: null, status: 'STOPPED', positionMs: 0,
@@ -166,6 +170,7 @@ describe('MusicService playback transitions', () => {
 
   it('rejects seeking beyond the selected track duration', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0,
@@ -194,6 +199,7 @@ describe('MusicService concurrent playback commands', () => {
     const state: { current: Record<string, unknown> | null } = { current: null };
     let tail = Promise.resolve();
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomPlaybackState: {
         findUnique: jest.fn(async () => state.current ? { ...state.current } : null),
         upsert: jest.fn(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
