@@ -134,6 +134,10 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
   });
   expect(upload.ok()).toBeTruthy();
   const trackId = (await upload.json()).id as string;
+  const membership = await request.post(`${api}/api/v1/rooms/${roomId}/join`, {
+    headers: { Authorization: `Bearer ${listenerToken}` },
+  });
+  expect(membership.ok()).toBeTruthy();
   const queued = await request.post(`${api}/api/v1/rooms/${roomId}/queue`, {
     headers: { Authorization: `Bearer ${hostToken}` },
     data: { trackId },
