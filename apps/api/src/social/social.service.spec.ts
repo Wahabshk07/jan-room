@@ -76,6 +76,7 @@ describe('SocialService stable message pagination', () => {
 describe('SocialService queue reorder concurrency', () => {
   it('rechecks host membership and swaps positions in a serializable transaction', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomQueueItem: {
         findMany: jest.fn()
