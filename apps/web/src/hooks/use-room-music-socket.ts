@@ -10,6 +10,14 @@ export type { RoomChatMessage, RoomMusicQueueItem, RoomPlaybackState } from "./r
 type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState; messages: RoomChatMessage[] } };
 type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
 
+function mergeChatMessages(current: RoomChatMessage[], incoming: RoomChatMessage[]) {
+  const byId = new Map<string, RoomChatMessage>();
+  for (const message of [...current, ...incoming]) byId.set(message.id, message);
+  return [...byId.values()]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    .slice(-100);
+}
+
 const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
 
 export function useRoomMusicSocket(roomId: string, accessToken: string | null, enabled: boolean, onQueue: (items: RoomMusicQueueItem[]) => void) {
@@ -53,15 +61,17 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     const socket = io(API + "/music", { auth: { token: accessToken }, transports: ["websocket", "polling"] });
     socketRef.current = socket;
     socket.on("connect", () => {
+      if (socketRef.current !== socket) return;
       setConnected(true);
       setError("");
       socket.emit("room:join", { roomId }, (ack: JoinAck) => {
+        if (socketRef.current !== socket) return;
         if (!ack?.success || !ack.data) {
           setError("You do not have access to this room's live session.");
           return;
         }
         publishQueue(ack.data.queue);
-        setMessages(ack.data.messages ?? []);
+        setMessages(current => mergeChatMessages(current, ack.data!.messages ?? []));
         void sync(ack.data.playback);
       });
     });
@@ -83,18 +93,28 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       }
     };
     socket.on("disconnect", (reason) => {
+      if (socketRef.current !== socket) return;
       setConnected(false);
       if (reason === "io server disconnect") void renewSocketAuth();
     });
     socket.on("connect_error", (cause) => {
+      if (socketRef.current !== socket) return;
       setConnected(false);
       setError("Live connection interrupted. Reconnecting…");
       if (/auth|token|unauthor/i.test(cause.message)) void renewSocketAuth();
     });
-    socket.on("queue:state", publishQueue);
-    socket.on("chat:message", (message: RoomChatMessage) => setMessages(current => current.some(item => item.id === message.id) ? current : [...current, message].slice(-100)));
-    socket.on("playback:state", (state: RoomPlaybackState) => { void sync(state); });
-    socket.on("room:presence", (presence: { onlineCount: number }) => setOnlineCount(presence.onlineCount));
+    socket.on("queue:state", (items: RoomMusicQueueItem[]) => {
+      if (socketRef.current === socket) publishQueue(items);
+    });
+    socket.on("chat:message", (message: RoomChatMessage) => {
+      if (socketRef.current === socket) setMessages(current => mergeChatMessages(current, [message]));
+    });
+    socket.on("playback:state", (state: RoomPlaybackState) => {
+      if (socketRef.current === socket) void sync(state);
+    });
+    socket.on("room:presence", (presence: { onlineCount: number }) => {
+      if (socketRef.current === socket) setOnlineCount(presence.onlineCount);
+    });
     return () => {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
