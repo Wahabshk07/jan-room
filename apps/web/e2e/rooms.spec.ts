@@ -191,19 +191,22 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
     const receivedState = await receivedStatePromise;
     expect(receivedState.version).toBe(nextVersion + 1);
 
-    listenerSocket.disconnect();
-    await new Promise<void>((resolve, reject) => {
-      listenerSocket?.once("connect", () => resolve());
-      listenerSocket?.once("connect_error", reject);
-      listenerSocket?.connect();
-    });
-    const rejoined = await listenerSocket.emitWithAck("room:join", { roomId });
-    expect(rejoined.success).toBe(true);
-    expect(rejoined.data.playback).toMatchObject({
-      version: receivedState.version,
-      trackId: receivedState.trackId,
-      status: receivedState.status,
-    });
+    // Repeated transport loss should always recover from the authoritative server snapshot.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      listenerSocket.disconnect();
+      await new Promise<void>((resolve, reject) => {
+        listenerSocket?.once("connect", () => resolve());
+        listenerSocket?.once("connect_error", reject);
+        listenerSocket?.connect();
+      });
+      const rejoined = await listenerSocket.emitWithAck("room:join", { roomId });
+      expect(rejoined.success).toBe(true);
+      expect(rejoined.data.playback).toMatchObject({
+        version: receivedState.version,
+        trackId: receivedState.trackId,
+        status: receivedState.status,
+      });
+    }
   } finally {
     hostSocket?.disconnect();
     competingHostSocket?.disconnect();
