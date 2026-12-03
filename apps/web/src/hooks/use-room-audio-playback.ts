@@ -17,6 +17,10 @@ type Options = {
   onError: (message: string) => void;
 };
 
+function isStalePlaybackSync(sequence: number, version: number, latestSequence: number, latestVersion: number) {
+  return sequence !== latestSequence || version < latestVersion;
+}
+
 const API =
   process.env.NEXT_PUBLIC_API_URL ||
   (process.env.NODE_ENV === "development"
@@ -80,8 +84,7 @@ export function useRoomAudioPlayback({
           accessToken,
         );
         if (
-          syncSequence !== syncSequenceRef.current ||
-          state.version < versionRef.current
+          isStalePlaybackSync(syncSequence, state.version, syncSequenceRef.current, versionRef.current)
         ) {
           return;
         }
@@ -130,11 +133,11 @@ export function useRoomAudioPlayback({
           await audio.play();
           // A newer room snapshot may arrive while the browser is resolving play().
           // Never let that stale promise restart audio after a pause/track switch.
-          if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) {
+          if (isStalePlaybackSync(syncSequence, state.version, syncSequenceRef.current, versionRef.current)) {
             audio.pause();
           }
         } catch {
-          if (syncSequence === syncSequenceRef.current && state.version >= versionRef.current) {
+          if (!isStalePlaybackSync(syncSequence, state.version, syncSequenceRef.current, versionRef.current)) {
             onError("Browser playback was blocked. Press play to continue.");
           }
         }
