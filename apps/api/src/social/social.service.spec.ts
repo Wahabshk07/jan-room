@@ -120,7 +120,7 @@ describe('SocialService stable message pagination', () => {
     })).reverse();
     const findMany = jest.fn()
       .mockResolvedValueOnce(allRows)
-      .mockResolvedValueOnce([allRows[0]]);
+      .mockResolvedValueOnce([allRows[allRows.length - 1]]);
     const service = new SocialService({
       roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomMessage: { findMany },
@@ -140,7 +140,7 @@ describe('SocialService stable message pagination', () => {
       first.nextCursor!.before,
       first.nextCursor!.beforeId,
     );
-    const combinedIds = [...first.items, ...second.items].map(message => message.id);
+    const combinedIds = [...second.items, ...first.items].map(message => message.id);
 
     expect(second.items).toHaveLength(1);
     expect(second.hasMore).toBe(false);
