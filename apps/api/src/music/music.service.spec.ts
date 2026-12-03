@@ -38,6 +38,7 @@ describe('MusicService playback authorization', () => {
     const now = new Date();
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn()
           .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 2 })
@@ -68,7 +69,7 @@ describe('MusicService playback authorization', () => {
 
 describe('MusicService external provider queue access', () => {
   it('allows embeddable YouTube tracks in a room queue', async () => {
-    const tx = { roomMember: { findUnique: jest.fn().mockResolvedValue({ id: 'member-id' }) }, roomQueueItem: {
+    const tx = { roomMember: { findUnique: jest.fn().mockResolvedValue({ id: 'member-id', role: 'HOST' }) }, roomQueueItem: {
       aggregate: jest.fn().mockResolvedValue({ _max: { position: null }, _count: { _all: 0 } }),
       create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
     } };
@@ -93,6 +94,7 @@ describe('MusicService playback concurrency', () => {
     const snapshot = { roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', version: 1 };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn().mockResolvedValue(snapshot),
@@ -125,6 +127,7 @@ describe('MusicService playback version guard', () => {
   it('rejects a command based on a stale playback version without writing', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 4 }),
         upsert: jest.fn(),
@@ -148,6 +151,7 @@ describe('MusicService playback transitions', () => {
   it('rejects pausing when no track is actively playing', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: null, status: 'STOPPED', positionMs: 0,
@@ -171,6 +175,7 @@ describe('MusicService playback transitions', () => {
   it('rejects seeking beyond the selected track duration', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0,
@@ -200,6 +205,7 @@ describe('MusicService concurrent playback commands', () => {
     let tail = Promise.resolve();
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn(async () => state.current ? { ...state.current } : null),
         upsert: jest.fn(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
@@ -244,6 +250,7 @@ describe('MusicService queue removal consistency', () => {
   it('rechecks ownership in the locked transaction and compacts positions', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomQueueItem: {
         findFirst: jest.fn().mockResolvedValue({ id: 'remove-me', roomId: 'room-id', addedById: 'member-id' }),
         delete: jest.fn().mockResolvedValue({}),
@@ -268,6 +275,7 @@ describe('MusicService queue removal consistency', () => {
   it('does not delete another member\'s queue item', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomQueueItem: {
         findFirst: jest.fn().mockResolvedValue({ id: 'item', roomId: 'room-id', addedById: 'other-user' }),
         delete: jest.fn(),
