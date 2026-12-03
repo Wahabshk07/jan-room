@@ -309,6 +309,8 @@ export class MusicService {
     if (!track) throw new NotFoundException('Track not found or not accessible');
     return this.serializable(async tx => {
       await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { id: true } });
+      if (!currentMember) throw new NotFoundException('Room not found');
       const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true }, _count: { _all: true } });
       if (aggregate._count._all >= 100) throw new BadRequestException('Room queue is full (100 tracks maximum)');
       return tx.roomQueueItem.create({
@@ -319,7 +321,6 @@ export class MusicService {
   }
 
   async removeQueueItem(roomId: string, itemId: string, userId: string) {
-    const member = await this.requireMember(roomId, userId);
     return this.serializable(async tx => {
       await this.lockRoom(tx, roomId);
       const item = await tx.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
@@ -429,7 +430,7 @@ export class MusicService {
         });
         items.sort((a, b) =>
           b.votes.reduce((sum, vote) => sum + vote.value, 0) -
-          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position || a.trackId.localeCompare(b.trackId),
         );
         const index = items.findIndex(item => item.trackId === trackId);
         const next = items[index + 1];
