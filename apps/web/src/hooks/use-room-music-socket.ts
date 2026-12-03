@@ -56,10 +56,12 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   );
 
   useEffect(() => {
-    // Never carry room state across room changes or an authentication boundary.
+    // This is an intentional identity-boundary reset: stale room data must not
+    // render for the next room or user while the replacement socket is connecting.
     versionRef.current = 0;
     playbackRef.current = null;
     queueRef.current = [];
+    /* eslint-disable react-hooks/set-state-in-effect */
     setPlaybackState(null);
     setPlaying(false);
     setMessages([]);
@@ -67,6 +69,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     setConnected(false);
     setError("");
     publishQueue([]);
+    /* eslint-enable react-hooks/set-state-in-effect */
 
     if (!enabled || !accessToken) return;
     const socket = io(API + "/music", { auth: { token: accessToken }, transports: ["websocket", "polling"] });
