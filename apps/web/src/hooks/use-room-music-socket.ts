@@ -76,18 +76,25 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       });
     });
     let renewingSocket = false;
-    const renewSocketAuth = async () => {
+    const renewSocketAuth = async (reconnectAfterRefresh = false) => {
       if (renewingSocket) return;
       renewingSocket = true;
       try {
         const session = await refreshSession();
         if (!session) {
-          setError("Your session has expired. Please sign in again.");
+          if (socketRef.current === socket) setError("Your session has expired. Please sign in again.");
           return;
         }
+        if (socketRef.current !== socket) return;
+        // Socket.IO reuses the auth payload on every connection attempt. Updating
+        // it here prevents an expired token from causing an endless reconnect loop.
+        socket.auth = { token: session.accessToken };
         setError("");
+        if (reconnectAfterRefresh && !socket.connected) socket.connect();
       } catch {
-        setError("Session refresh is temporarily unavailable. The live room will retry when the connection returns.");
+        if (socketRef.current === socket) {
+          setError("Session refresh is temporarily unavailable. The live room will retry when the connection returns.");
+        }
       } finally {
         renewingSocket = false;
       }
@@ -95,13 +102,13 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
     socket.on("disconnect", (reason) => {
       if (socketRef.current !== socket) return;
       setConnected(false);
-      if (reason === "io server disconnect") void renewSocketAuth();
+      if (reason === "io server disconnect") void renewSocketAuth(true);
     });
     socket.on("connect_error", (cause) => {
       if (socketRef.current !== socket) return;
       setConnected(false);
       setError("Live connection interrupted. Reconnecting…");
-      if (/auth|token|unauthor/i.test(cause.message)) void renewSocketAuth();
+      if (/auth|token|unauthor/i.test(cause.message)) void renewSocketAuth(false);
     });
     socket.on("queue:state", (items: RoomMusicQueueItem[]) => {
       if (socketRef.current === socket) publishQueue(items);
@@ -128,6 +135,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       if (!socket?.connected) { setError("The live room connection is not ready."); resolve(false); return; }
       socket.emit("playback:command", { roomId, command: { action, expectedVersion: versionRef.current, ...(trackId ? { trackId } : {}) } },
         (ack: CommandAck) => {
+          if (socketRef.current !== socket) { resolve(false); return; }
           if (!ack?.success || !ack.data) {
             if (ack?.data) void sync(ack.data);
             setError(ack?.error === "STALE_PLAYBACK_STATE"
@@ -154,7 +162,9 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   const sendMessage = useCallback((content: string) => new Promise<boolean>(resolve => {
     const socket = socketRef.current;
     if (!socket?.connected || !content.trim()) { resolve(false); return; }
-    socket.emit("chat:send", { roomId, content }, (ack: { success?: boolean }) => resolve(Boolean(ack?.success)));
+    socket.emit("chat:send", { roomId, content }, (ack: { success?: boolean }) => {
+      resolve(socketRef.current === socket && Boolean(ack?.success));
+    });
   }), [roomId]);
 
   const notifyQueueChanged = useCallback(() => {
