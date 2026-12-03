@@ -355,10 +355,7 @@ export class MusicService {
   }
 
   async commandPlayback(roomId: string, userId: string, dto: PlaybackCommandDto) {
-    const member = await this.requireMember(roomId, userId);
-    if (member.role !== RoomMemberRole.HOST && !['PLAY', 'PAUSE'].includes(dto.action)) {
-      throw new ForbiddenException('Only the host can skip, stop, or seek playback');
-    }
+    await this.requireMember(roomId, userId);
 
     if (dto.action === 'PLAY' && dto.trackId) {
       const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
@@ -373,6 +370,13 @@ export class MusicService {
 
     return this.serializable(async tx => {
       await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { role: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      if (currentMember.role !== RoomMemberRole.HOST && !['PLAY', 'PAUSE'].includes(dto.action)) {
+        throw new ForbiddenException('Only the host can skip, stop, or seek playback');
+      }
       const current = await tx.roomPlaybackState.findUnique({ where: { roomId } });
       if ((current?.version ?? 0) !== dto.expectedVersion) {
         throw new ConflictException('Playback state changed. Sync the latest state before retrying.');
