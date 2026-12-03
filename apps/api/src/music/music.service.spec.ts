@@ -238,3 +238,49 @@ describe('MusicService concurrent playback commands', () => {
     expect(tx.roomPlaybackState.upsert).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('MusicService queue removal consistency', () => {
+  it('rechecks ownership in the locked transaction and compacts positions', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomQueueItem: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'remove-me', roomId: 'room-id', addedById: 'member-id' }),
+        delete: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([{ id: 'remaining-a' }, { id: 'remaining-b' }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.removeQueueItem('room-id', 'remove-me', 'member-id')).resolves.toEqual({ success: true });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.roomQueueItem.delete).toHaveBeenCalledWith({ where: { id: 'remove-me' } });
+    expect(tx.roomQueueItem.update).toHaveBeenCalledTimes(4);
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+  });
+
+  it('does not delete another member\'s queue item', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomQueueItem: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'item', roomId: 'room-id', addedById: 'other-user' }),
+        delete: jest.fn(),
+      },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.removeQueueItem('room-id', 'item', 'member-id')).rejects.toThrow(ForbiddenException);
+    expect(tx.roomQueueItem.delete).not.toHaveBeenCalled();
+  });
+});
