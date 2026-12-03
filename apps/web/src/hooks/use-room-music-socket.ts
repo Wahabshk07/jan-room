@@ -56,8 +56,19 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
   );
 
   useEffect(() => {
-    if (!enabled || !accessToken) return;
+    // Never carry room state across room changes or an authentication boundary.
     versionRef.current = 0;
+    playbackRef.current = null;
+    queueRef.current = [];
+    setPlaybackState(null);
+    setPlaying(false);
+    setMessages([]);
+    setOnlineCount(0);
+    setConnected(false);
+    setError("");
+    publishQueue([]);
+
+    if (!enabled || !accessToken) return;
     const socket = io(API + "/music", { auth: { token: accessToken }, transports: ["websocket", "polling"] });
     socketRef.current = socket;
     socket.on("connect", () => {
