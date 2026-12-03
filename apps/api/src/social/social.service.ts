@@ -97,7 +97,7 @@ export class SocialService {
       score: scores.get(item.id)?.score ?? 0,
       voteCount: scores.get(item.id)?.voteCount ?? 0,
       myVote: myVotes.get(item.id) ?? 0,
-    })).sort((a, b) => b.score - a.score || a.position - b.position);
+    })).sort((a, b) => b.score - a.score || a.position - b.position || a.id.localeCompare(b.id));
   }
 
   async throttleRoomJoin(userId: string) {
