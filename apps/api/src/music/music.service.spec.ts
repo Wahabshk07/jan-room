@@ -250,7 +250,6 @@ describe('MusicService queue removal consistency', () => {
   it('rechecks ownership in the locked transaction and compacts positions', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
-      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomQueueItem: {
         findFirst: jest.fn().mockResolvedValue({ id: 'remove-me', roomId: 'room-id', addedById: 'member-id' }),
         delete: jest.fn().mockResolvedValue({}),
@@ -275,7 +274,6 @@ describe('MusicService queue removal consistency', () => {
   it('does not delete another member\'s queue item', async () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
-      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomQueueItem: {
         findFirst: jest.fn().mockResolvedValue({ id: 'item', roomId: 'room-id', addedById: 'other-user' }),
         delete: jest.fn(),
