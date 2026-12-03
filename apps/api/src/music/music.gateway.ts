@@ -42,7 +42,13 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     if (!this.server) return;
     try {
       const sockets = await this.server.fetchSockets();
-      await Promise.allSettled(sockets.map(socket => this.isSocketActive(socket as unknown as AuthenticatedSocket)));
+      await Promise.allSettled(sockets.map(async socket => {
+        const client = socket as unknown as AuthenticatedSocket;
+        if (!await this.isSocketActive(client)) return;
+        for (const roomId of [...(client.data.roomIds ?? [])]) {
+          await this.ensureRoomAccess(client, roomId, client.data.userId!);
+        }
+      }));
     } catch {
       // A failed sweep must not crash the gateway. Every protected event still
       // validates its session before doing work, and the next sweep retries.
@@ -138,6 +144,18 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     } catch {
       return { success: false, error: 'ROOM_ACCESS_DENIED' };
     }
+  }
+
+  @SubscribeMessage('room:leave')
+  async leaveRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
+    if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
+    const roomId = body?.roomId;
+    if (typeof roomId !== 'string' || !isUUID(roomId)) return { success: false, error: 'INVALID_ROOM' };
+    if (!client.data.roomIds?.has(roomId)) return { success: true };
+    client.data.roomIds.delete(roomId);
+    await client.leave(`room:${roomId}`);
+    await this.publishPresence(roomId);
+    return { success: true };
   }
 
   @SubscribeMessage('playback:command')

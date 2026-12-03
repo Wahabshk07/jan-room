@@ -17,22 +17,32 @@ export class SocialService {
   }
 
   async messages(roomId: string, userId: string, before?: string, beforeId?: string) {
+    return (await this.messagePage(roomId, userId, before, beforeId)).items;
+  }
+
+  async messagePage(roomId: string, userId: string, before?: string, beforeId?: string) {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
+    if (Boolean(before) !== Boolean(beforeId)) throw new BadRequestException('Both message cursor fields are required');
     if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
     if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId)) throw new BadRequestException('Invalid message cursor');
     const cursorDate = before ? new Date(before) : null;
-    const cursorWhere = cursorDate
-      ? beforeId
-        ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: beforeId } }] }
-        : { createdAt: { lt: cursorDate } }
+    const cursorWhere = cursorDate && beforeId
+      ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: beforeId } }] }
       : {};
-    const items = await this.prisma.roomMessage.findMany({
+    const rows = await this.prisma.roomMessage.findMany({
       where: { roomId, ...cursorWhere },
-      take: 50, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 51, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
     });
-    return items.reverse();
+    const hasMore = rows.length > 50;
+    const page = rows.slice(0, 50);
+    const oldest = page[page.length - 1];
+    return {
+      items: page.reverse(),
+      hasMore,
+      nextCursor: hasMore && oldest ? { before: oldest.createdAt.toISOString(), beforeId: oldest.id } : null,
+    };
   }
 
   async sendMessage(roomId: string, userId: string, content: string) {

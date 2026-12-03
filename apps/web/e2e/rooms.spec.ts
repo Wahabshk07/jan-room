@@ -191,19 +191,22 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
     const receivedState = await receivedStatePromise;
     expect(receivedState.version).toBe(nextVersion + 1);
 
-    listenerSocket.disconnect();
-    await new Promise<void>((resolve, reject) => {
-      listenerSocket?.once("connect", () => resolve());
-      listenerSocket?.once("connect_error", reject);
-      listenerSocket?.connect();
-    });
-    const rejoined = await listenerSocket.emitWithAck("room:join", { roomId });
-    expect(rejoined.success).toBe(true);
-    expect(rejoined.data.playback).toMatchObject({
-      version: receivedState.version,
-      trackId: receivedState.trackId,
-      status: receivedState.status,
-    });
+    // Repeated transport loss should always recover from the authoritative server snapshot.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      listenerSocket.disconnect();
+      await new Promise<void>((resolve, reject) => {
+        listenerSocket?.once("connect", () => resolve());
+        listenerSocket?.once("connect_error", reject);
+        listenerSocket?.connect();
+      });
+      const rejoined = await listenerSocket.emitWithAck("room:join", { roomId });
+      expect(rejoined.success).toBe(true);
+      expect(rejoined.data.playback).toMatchObject({
+        version: receivedState.version,
+        trackId: receivedState.trackId,
+        status: receivedState.status,
+      });
+    }
   } finally {
     hostSocket?.disconnect();
     competingHostSocket?.disconnect();
@@ -211,3 +214,72 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
   }
 });
 
+test("presence counts unique users across tabs and survives a single-tab disconnect", async ({ request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://127.0.0.1:4000";
+  const register = async (label: string) => {
+    const response = await request.post(`${api}/api/v1/auth/register`, {
+      data: { email: `presence-${crypto.randomUUID()}@example.com`, password, displayName: label },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).accessToken as string;
+  };
+  const hostToken = await register("Multi-tab Host");
+  const listenerToken = await register("Presence Listener");
+  const roomResponse = await request.post(`${api}/api/v1/rooms`, {
+    headers: { Authorization: `Bearer ${hostToken}` },
+    data: { name: "Multi-tab presence room", visibility: "PUBLIC", capacity: 5 },
+  });
+  expect(roomResponse.ok()).toBeTruthy();
+  const roomId = (await roomResponse.json()).id as string;
+  const membership = await request.post(`${api}/api/v1/rooms/${roomId}/join`, {
+    headers: { Authorization: `Bearer ${listenerToken}` },
+  });
+  expect(membership.ok()).toBeTruthy();
+
+  const connect = (token: string): Promise<Socket> => new Promise((resolve, reject) => {
+    const socket = io(`${api}/music`, { auth: { token }, transports: ["websocket"], timeout: 10_000 });
+    socket.once("connect", () => resolve(socket));
+    socket.once("connect_error", reject);
+  });
+  const nextPresence = (socket: Socket) => new Promise<{ onlineCount: number }>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Presence update was not broadcast")), 5_000);
+    socket.once("room:presence", (presence: { onlineCount: number }) => {
+      clearTimeout(timeout);
+      resolve(presence);
+    });
+  });
+
+  let hostTabOne: Socket | undefined;
+  let hostTabTwo: Socket | undefined;
+  let listenerSocket: Socket | undefined;
+  try {
+    hostTabOne = await connect(hostToken);
+    await hostTabOne.emitWithAck("room:join", { roomId });
+    hostTabTwo = await connect(hostToken);
+    const tabTwoPresence = nextPresence(hostTabOne);
+    const tabTwoJoined = await hostTabTwo.emitWithAck("room:join", { roomId });
+    expect(tabTwoJoined.success).toBe(true);
+    expect(await tabTwoPresence).toMatchObject({ onlineCount: 1 });
+
+    listenerSocket = await connect(listenerToken);
+    const listenerPresence = nextPresence(hostTabOne);
+    const listenerJoined = await listenerSocket.emitWithAck("room:join", { roomId });
+    expect(listenerJoined.success).toBe(true);
+    expect(await listenerPresence).toMatchObject({ onlineCount: 2 });
+
+    const afterFirstTabLeaves = Promise.all([nextPresence(hostTabTwo), nextPresence(listenerSocket)]);
+    hostTabOne.disconnect();
+    expect(await afterFirstTabLeaves).toEqual([
+      expect.objectContaining({ onlineCount: 2 }),
+      expect.objectContaining({ onlineCount: 2 }),
+    ]);
+
+    const afterLastHostTabLeaves = nextPresence(listenerSocket);
+    hostTabTwo.disconnect();
+    expect(await afterLastHostTabLeaves).toMatchObject({ onlineCount: 1 });
+  } finally {
+    hostTabOne?.disconnect();
+    hostTabTwo?.disconnect();
+    listenerSocket?.disconnect();
+  }
+});

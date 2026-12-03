@@ -217,3 +217,52 @@ describe('MusicGateway room-wide playback synchronization', () => {
     expect(emit).toHaveBeenCalledWith('playback:state', expect.objectContaining({ status: 'PAUSED', version: 4 }));
   });
 });
+
+
+describe('MusicGateway room presence lifecycle', () => {
+  it('removes a socket from a room when the client explicitly leaves', async () => {
+    const gateway = new MusicGateway({} as never, { isSessionActive: jest.fn().mockResolvedValue(true) } as never, {} as never);
+    const { emit } = attachServer(gateway);
+    const client = createClient({
+      data: {
+        userId: 'user-id',
+        sessionId: 'session-id',
+        expiresAt: Date.now() + 60_000,
+        roomIds: new Set(['00000000-0000-4000-8000-000000000001']),
+      },
+      leave: jest.fn().mockResolvedValue(undefined),
+    });
+
+    await expect(gateway.leaveRoom(client, { roomId: '00000000-0000-4000-8000-000000000001' })).resolves.toEqual({ success: true });
+
+    expect(client.data.roomIds.has('00000000-0000-4000-8000-000000000001')).toBe(false);
+    expect(client.leave).toHaveBeenCalledWith('room:00000000-0000-4000-8000-000000000001');
+    expect(emit).toHaveBeenCalledWith('room:presence', expect.objectContaining({ roomId: '00000000-0000-4000-8000-000000000001', onlineCount: 0 }));
+  });
+
+  it('evicts sockets whose persisted room membership was revoked during the sweep', async () => {
+    const client = createClient({
+      data: {
+        userId: 'user-id',
+        sessionId: 'session-id',
+        expiresAt: Date.now() + 60_000,
+        roomIds: new Set(['00000000-0000-4000-8000-000000000001']),
+      },
+      disconnect: jest.fn(),
+      leave: jest.fn().mockResolvedValue(undefined),
+    });
+    const music = {
+      isSessionActive: jest.fn().mockResolvedValue(true),
+      canAccessRoom: jest.fn().mockRejectedValue(new NotFoundException('Membership revoked')),
+    };
+    const gateway = new MusicGateway({} as never, music as never, {} as never);
+    const { fetchSockets, emit } = attachServer(gateway, jest.fn().mockResolvedValue([client]));
+
+    await gateway.sweepInactiveSessions();
+
+    expect(fetchSockets).toHaveBeenCalled();
+    expect(client.data.roomIds.has('00000000-0000-4000-8000-000000000001')).toBe(false);
+    expect(client.leave).toHaveBeenCalledWith('room:00000000-0000-4000-8000-000000000001');
+    expect(emit).toHaveBeenCalledWith('room:presence', expect.objectContaining({ roomId: '00000000-0000-4000-8000-000000000001' }));
+  });
+});

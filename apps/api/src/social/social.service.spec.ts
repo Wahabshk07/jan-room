@@ -64,8 +64,39 @@ describe('SocialService stable message pagination', () => {
         ],
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 50,
+      take: 51,
     }));
+  });
+
+  it('returns a next cursor for the oldest item when another page exists', async () => {
+    const timestamp = new Date('2026-12-01T10:00:00.000Z');
+    const rows = Array.from({ length: 51 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      createdAt: new Date(timestamp.getTime() + index),
+    }));
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn().mockResolvedValue(rows) },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    const page = await service.messagePage('room-id', 'user-id');
+
+    expect(page.items).toHaveLength(50);
+    expect(page.hasMore).toBe(true);
+    expect(page.nextCursor).toEqual({
+      before: rows[49].createdAt.toISOString(),
+      beforeId: rows[49].id,
+    });
+  });
+
+  it('rejects a partial compound cursor rather than silently dropping a timestamp tie', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn() },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    await expect(service.messagePage('room-id', 'user-id', '2026-12-01T10:00:00.000Z'))
+      .rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects malformed message ids in a compound cursor', async () => {
@@ -79,6 +110,55 @@ describe('SocialService stable message pagination', () => {
   });
 });
 
+
+
+  it('paginates equal-timestamp messages without gaps or duplicates across the cursor boundary', async () => {
+    const timestamp = new Date('2026-12-01T10:00:00.000Z');
+    const allRows = Array.from({ length: 51 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      createdAt: timestamp,
+    })).reverse();
+    const findMany = jest.fn()
+      .mockResolvedValueOnce(allRows)
+      .mockResolvedValueOnce([allRows[allRows.length - 1]]);
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    const first = await service.messagePage('room-id', 'user-id');
+    expect(first.items).toHaveLength(50);
+    expect(first.hasMore).toBe(true);
+    expect(first.nextCursor).toEqual({
+      before: timestamp.toISOString(),
+      beforeId: '00000000-0000-4000-8000-000000000002',
+    });
+
+    const second = await service.messagePage(
+      'room-id',
+      'user-id',
+      first.nextCursor!.before,
+      first.nextCursor!.beforeId,
+    );
+    const combinedIds = [...second.items, ...first.items].map(message => message.id);
+
+    expect(second.items).toHaveLength(1);
+    expect(second.hasMore).toBe(false);
+    expect(second.nextCursor).toBeNull();
+    expect(new Set(combinedIds).size).toBe(51);
+    expect(combinedIds).toEqual(Array.from({ length: 51 }, (_, index) =>
+      `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    ));
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: {
+        roomId: 'room-id',
+        OR: [
+          { createdAt: { lt: timestamp } },
+          { createdAt: timestamp, id: { lt: '00000000-0000-4000-8000-000000000002' } },
+        ],
+      },
+    }));
+  });
 
 describe('SocialService queue reorder concurrency', () => {
   it('rechecks host membership and swaps positions in a serializable transaction', async () => {
