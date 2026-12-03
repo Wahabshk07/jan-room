@@ -168,6 +168,13 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
 
     competingHostSocket = await connect(hostToken);
     const nextVersion = started.data.version as number;
+    const receivedStatePromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Listener did not receive authoritative playback state")), 5_000);
+      listenerSocket?.once("playback:state", state => {
+        clearTimeout(timeout);
+        resolve(state);
+      });
+    });
     const competing = await Promise.all([
       hostSocket.emitWithAck("playback:command", { roomId, command: { action: "NEXT", expectedVersion: nextVersion } }),
       competingHostSocket.emitWithAck("playback:command", { roomId, command: { action: "NEXT", expectedVersion: nextVersion } }),
@@ -175,13 +182,7 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
     expect(competing.filter(result => result.success)).toHaveLength(1);
     expect(competing.filter(result => result.error === "STALE_PLAYBACK_STATE")).toHaveLength(1);
 
-    const receivedState = await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Listener did not receive authoritative playback state")), 5_000);
-      listenerSocket?.once("playback:state", state => {
-        clearTimeout(timeout);
-        resolve(state);
-      });
-    });
+    const receivedState = await receivedStatePromise;
     expect(receivedState.version).toBe(nextVersion + 1);
 
     listenerSocket.disconnect();
