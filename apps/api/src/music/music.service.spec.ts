@@ -76,7 +76,7 @@ describe('MusicService playback authorization', () => {
 
 describe('MusicService external provider queue access', () => {
   it('allows embeddable YouTube tracks in a room queue', async () => {
-    const tx = { roomMember: { findUnique: jest.fn().mockResolvedValue({ id: 'member-id', role: 'HOST' }) }, roomQueueItem: {
+    const tx = { $queryRaw: jest.fn().mockResolvedValue([]), roomMember: { findUnique: jest.fn().mockResolvedValue({ id: 'member-id', role: 'HOST' }) }, roomQueueItem: {
       aggregate: jest.fn().mockResolvedValue({ _max: { position: null }, _count: { _all: 0 } }),
       create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
     } };
