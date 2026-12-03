@@ -280,6 +280,11 @@ export class MusicService {
     });
   }
 
+  private async lockRoom(tx: Prisma.TransactionClient, roomId: string): Promise<void> {
+    // Lock the stable parent row: unlike playback state, it exists before the first command.
+    await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
+  }
+
   private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -303,6 +308,7 @@ export class MusicService {
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
       const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true }, _count: { _all: true } });
       if (aggregate._count._all >= 100) throw new BadRequestException('Room queue is full (100 tracks maximum)');
       return tx.roomQueueItem.create({
@@ -314,11 +320,30 @@ export class MusicService {
 
   async removeQueueItem(roomId: string, itemId: string, userId: string) {
     const member = await this.requireMember(roomId, userId);
-    const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
-    if (!item) throw new NotFoundException('Queue item not found');
-    if (member.role !== RoomMemberRole.HOST && item.addedById !== userId) throw new ForbiddenException('You can only remove tracks you added');
-    await this.prisma.roomQueueItem.delete({ where: { id: itemId } });
-    return { success: true };
+    return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const item = await tx.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
+      if (!item) throw new NotFoundException('Queue item not found');
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { role: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      if (currentMember.role !== RoomMemberRole.HOST && item.addedById !== userId) {
+        throw new ForbiddenException('You can only remove tracks you added');
+      }
+      await tx.roomQueueItem.delete({ where: { id: itemId } });
+      // Compact positions while holding the room lock so concurrent inserts/reorders cannot collide.
+      const remaining = await tx.roomQueueItem.findMany({
+        where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true },
+      });
+      for (let index = 0; index < remaining.length; index += 1) {
+        await tx.roomQueueItem.update({ where: { id: remaining[index].id }, data: { position: -(index + 1) } });
+      }
+      for (let index = 0; index < remaining.length; index += 1) {
+        await tx.roomQueueItem.update({ where: { id: remaining[index].id }, data: { position: index } });
+      }
+      return { success: true };
+    });
   }
 
   async getPlayback(roomId: string, userId: string) {
@@ -346,6 +371,7 @@ export class MusicService {
     }
 
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
       const current = await tx.roomPlaybackState.findUnique({ where: { roomId } });
       if ((current?.version ?? 0) !== dto.expectedVersion) {
         throw new ConflictException('Playback state changed. Sync the latest state before retrying.');
