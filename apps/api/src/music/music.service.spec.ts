@@ -58,7 +58,14 @@ describe('MusicService playback authorization', () => {
   });
 
   it('keeps skip, stop, and seek restricted to the host', async () => {
-    const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
     const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'NEXT', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'STOP', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
