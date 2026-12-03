@@ -38,7 +38,7 @@ describe('MusicService playback authorization', () => {
     const now = new Date();
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
-      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomPlaybackState: {
         findUnique: jest.fn()
           .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 2 })
