@@ -4,19 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { refreshSession } from "@/lib/auth-session";
 import { useRoomAudioPlayback } from "./use-room-audio-playback";
+import { mergeRoomChatMessages } from "@/lib/room-chat-messages";
 
 import type { RoomChatMessage, RoomMusicQueueItem, RoomPlaybackState } from "./room-music.types";
 export type { RoomChatMessage, RoomMusicQueueItem, RoomPlaybackState } from "./room-music.types";
 type JoinAck = { success: boolean; data?: { queue: RoomMusicQueueItem[]; playback: RoomPlaybackState; messages: RoomChatMessage[] } };
 type CommandAck = { success: boolean; data?: RoomPlaybackState; error?: string };
-
-function mergeChatMessages(current: RoomChatMessage[], incoming: RoomChatMessage[]) {
-  const byId = new Map<string, RoomChatMessage>();
-  for (const message of [...current, ...incoming]) byId.set(message.id, message);
-  return [...byId.values()]
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-    .slice(-100);
-}
 
 const API = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === "development" ? "http://localhost:4000" : "https://api-production-7a4c9033.up.railway.app");
 
@@ -85,7 +78,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
           return;
         }
         publishQueue(ack.data.queue);
-        setMessages(current => mergeChatMessages(current, ack.data!.messages ?? []));
+        setMessages(current => mergeRoomChatMessages(current, ack.data!.messages ?? []));
         void sync(ack.data.playback);
       });
     });
@@ -128,7 +121,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       if (socketRef.current === socket) publishQueue(items);
     });
     socket.on("chat:message", (message: RoomChatMessage) => {
-      if (socketRef.current === socket) setMessages(current => mergeChatMessages(current, [message]));
+      if (socketRef.current === socket) setMessages(current => mergeRoomChatMessages(current, [message]));
     });
     socket.on("playback:state", (state: RoomPlaybackState) => {
       if (socketRef.current === socket) void sync(state);
