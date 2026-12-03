@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { io, type Socket } from "socket.io-client";
 
 const email = () => `rooms-${crypto.randomUUID()}@example.com`;
 const password = "JamRoom-browser-test-2026";
@@ -104,3 +105,109 @@ test("room host can upload audio and add it to the shared queue", async ({ page 
   await expect(page.getByRole("heading", { name: "Room music" })).toBeVisible();
   await expect(page.getByText("Playwright sample track").nth(1)).toBeVisible();
 });
+
+test("late join, competing socket NEXT commands, and reconnect converge on one playback snapshot", async ({ request }) => {
+  const api = process.env.PLAYWRIGHT_API_URL ?? "http://127.0.0.1:4000";
+  const register = async (label: string) => {
+    const response = await request.post(`${api}/api/v1/auth/register`, {
+      data: { email: `socket-${crypto.randomUUID()}@example.com`, password, displayName: label },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).accessToken as string;
+  };
+  const hostToken = await register("Playback Host");
+  const listenerToken = await register("Late Listener");
+  const roomResponse = await request.post(`${api}/api/v1/rooms`, {
+    headers: { Authorization: `Bearer ${hostToken}` },
+    data: { name: "Socket playback consistency room", visibility: "PUBLIC", capacity: 5 },
+  });
+  expect(roomResponse.ok()).toBeTruthy();
+  const roomId = (await roomResponse.json()).id as string;
+
+  const upload = await request.post(`${api}/api/v1/music/uploads`, {
+    headers: { Authorization: `Bearer ${hostToken}` },
+    multipart: {
+      title: "Socket race track",
+      licenseConfirmed: "true",
+      file: { name: "socket-race.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("ID3socket-playback-test") },
+    },
+  });
+  expect(upload.ok()).toBeTruthy();
+  const trackId = (await upload.json()).id as string;
+  const membership = await request.post(`${api}/api/v1/rooms/${roomId}/join`, {
+    headers: { Authorization: `Bearer ${listenerToken}` },
+  });
+  expect(membership.ok()).toBeTruthy();
+  const queued = await request.post(`${api}/api/v1/rooms/${roomId}/queue`, {
+    headers: { Authorization: `Bearer ${hostToken}` },
+    data: { trackId },
+  });
+  expect(queued.ok()).toBeTruthy();
+
+  const connect = (token: string): Promise<Socket> => new Promise((resolve, reject) => {
+    const socket = io(`${api}/music`, { auth: { token }, transports: ["websocket"], timeout: 10_000 });
+    socket.once("connect", () => resolve(socket));
+    socket.once("connect_error", reject);
+  });
+  let hostSocket: Socket | undefined;
+  let competingHostSocket: Socket | undefined;
+  let listenerSocket: Socket | undefined;
+  try {
+    hostSocket = await connect(hostToken);
+    const joined = await hostSocket.emitWithAck("room:join", { roomId });
+    expect(joined.success).toBe(true);
+    const started = await hostSocket.emitWithAck("playback:command", {
+      roomId, command: { action: "PLAY", expectedVersion: joined.data.playback.version },
+    });
+    expect(started.success).toBe(true);
+
+    listenerSocket = await connect(listenerToken);
+    const lateJoin = await listenerSocket.emitWithAck("room:join", { roomId });
+    expect(lateJoin.success).toBe(true);
+    expect(lateJoin.data.playback).toMatchObject({
+      trackId: started.data.trackId,
+      version: started.data.version,
+      status: started.data.status,
+    });
+
+    competingHostSocket = await connect(hostToken);
+    const competingJoin = await competingHostSocket.emitWithAck("room:join", { roomId });
+    expect(competingJoin.success).toBe(true);
+    const nextVersion = started.data.version as number;
+    const receivedStatePromise = new Promise<Record<string, unknown>>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Listener did not receive authoritative playback state")), 5_000);
+      listenerSocket?.once("playback:state", state => {
+        clearTimeout(timeout);
+        resolve(state);
+      });
+    });
+    const competing = await Promise.all([
+      hostSocket.emitWithAck("playback:command", { roomId, command: { action: "NEXT", expectedVersion: nextVersion } }),
+      competingHostSocket.emitWithAck("playback:command", { roomId, command: { action: "NEXT", expectedVersion: nextVersion } }),
+    ]);
+    expect(competing.filter(result => result.success)).toHaveLength(1);
+    expect(competing.filter(result => result.error === "STALE_PLAYBACK_STATE")).toHaveLength(1);
+
+    const receivedState = await receivedStatePromise;
+    expect(receivedState.version).toBe(nextVersion + 1);
+
+    listenerSocket.disconnect();
+    await new Promise<void>((resolve, reject) => {
+      listenerSocket?.once("connect", () => resolve());
+      listenerSocket?.once("connect_error", reject);
+      listenerSocket?.connect();
+    });
+    const rejoined = await listenerSocket.emitWithAck("room:join", { roomId });
+    expect(rejoined.success).toBe(true);
+    expect(rejoined.data.playback).toMatchObject({
+      version: receivedState.version,
+      trackId: receivedState.trackId,
+      status: receivedState.status,
+    });
+  } finally {
+    hostSocket?.disconnect();
+    competingHostSocket?.disconnect();
+    listenerSocket?.disconnect();
+  }
+});
+
