@@ -140,7 +140,7 @@ export class SocialService {
       try {
         return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034' || attempt === 2) throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !['P2002', 'P2034'].includes(error.code) || attempt === 2) throw error;
       }
     }
     throw new Error('Serializable transaction retry limit reached');
@@ -154,7 +154,7 @@ export class SocialService {
       await this.lockRoom(tx, roomId);
       const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
       if (currentMember?.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can reorder the queue');
-      const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
+      const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, position: true } });
       const index = items.findIndex(item => item.id === itemId);
       if (index < 0) throw new NotFoundException('Queue item not found');
       const target = items[index + (direction === 'UP' ? -1 : 1)];
@@ -164,7 +164,7 @@ export class SocialService {
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: temporary } });
       await tx.roomQueueItem.update({ where: { id: target.id }, data: { position: current.position } });
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: target.position } });
-      return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' } });
+      return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
     });
   }
 }
