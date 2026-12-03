@@ -167,6 +167,8 @@ test("late join, competing socket NEXT commands, and reconnect converge on one p
     });
 
     competingHostSocket = await connect(hostToken);
+    const competingJoin = await competingHostSocket.emitWithAck("room:join", { roomId });
+    expect(competingJoin.success).toBe(true);
     const nextVersion = started.data.version as number;
     const receivedStatePromise = new Promise<Record<string, unknown>>((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error("Listener did not receive authoritative playback state")), 5_000);
