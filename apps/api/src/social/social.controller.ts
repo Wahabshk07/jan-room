@@ -15,7 +15,7 @@ export class SocialController {
 
   @Get('messages')
   messages(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Query('before') before?: string, @Query('beforeId') beforeId?: string) {
-    return this.social.messages(roomId, req.user.userId, before, beforeId);
+    return this.social.messagePage(roomId, req.user.userId, before, beforeId);
   }
 
   @Post('messages')
