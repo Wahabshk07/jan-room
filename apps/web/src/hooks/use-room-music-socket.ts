@@ -89,7 +89,11 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
       try {
         const session = await refreshSession();
         if (!session) {
-          if (socketRef.current === socket) setError("Your session has expired. Please sign in again.");
+          if (socketRef.current === socket) {
+            setError("Your session has expired. Please sign in again.");
+            // Stop Socket.IO's automatic retry loop when the refresh cookie is no longer valid.
+            socket.disconnect();
+          }
           return;
         }
         if (socketRef.current !== socket) return;
