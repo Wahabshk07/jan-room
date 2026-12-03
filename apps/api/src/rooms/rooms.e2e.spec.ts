@@ -189,6 +189,19 @@ describe('Rooms HTTP integration', () => {
     expect(queue.body).toHaveLength(2);
     expect(queue.body.map((item: { position: number }) => item.position).sort((a: number, b: number) => a - b)).toEqual([0, 1]);
 
+    await request(server).post(`/api/v1/rooms/${roomId}/join`).set('Authorization', `Bearer ${memberToken}`).expect(201);
+    const firstQueueItemId = queue.body[0].id as string;
+    const votes = await Promise.all([
+      request(server).post(`/api/v1/rooms/${roomId}/queue/${firstQueueItemId}/vote`).set('Authorization', `Bearer ${memberToken}`).send({ value: 1 }),
+      request(server).post(`/api/v1/rooms/${roomId}/queue/${firstQueueItemId}/vote`).set('Authorization', `Bearer ${memberToken}`).send({ value: -1 }),
+    ]);
+    expect(votes.map(result => result.status)).toEqual([201, 201]);
+    const votedQueue = await request(server).get(`/api/v1/rooms/${roomId}/collaborative-queue`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200);
+    const votedItem = votedQueue.body.find((item: { id: string }) => item.id === firstQueueItemId);
+    expect(votedItem.voteCount).toBe(1);
+    expect([-1, 1]).toContain(votedItem.myVote);
+
     const started = await request(server).post(`/api/v1/rooms/${roomId}/playback`)
       .set('Authorization', `Bearer ${hostToken}`)
       .send({ action: 'PLAY', expectedVersion: 0 }).expect(201);
@@ -207,6 +220,11 @@ describe('Rooms HTTP integration', () => {
     expect(finalState.body.version).toBe(2);
     expect([firstTrackId, secondTrackId]).toContain(finalState.body.trackId);
     expect(finalState.body.trackId).not.toBe(started.body.trackId);
+
+    // A late-joining member must observe the same committed playback snapshot.
+    const lateJoinSnapshot = await request(server).get(`/api/v1/rooms/${roomId}/playback`)
+      .set('Authorization', `Bearer ${memberToken}`).expect(200);
+    expect(lateJoinSnapshot.body).toMatchObject({ trackId: finalState.body.trackId, version: finalState.body.version, status: finalState.body.status });
   });
 
 });
