@@ -128,8 +128,15 @@ export function useRoomAudioPlayback({
       if (state.status === "PLAYING") {
         try {
           await audio.play();
+          // A newer room snapshot may arrive while the browser is resolving play().
+          // Never let that stale promise restart audio after a pause/track switch.
+          if (syncSequence !== syncSequenceRef.current || state.version < versionRef.current) {
+            audio.pause();
+          }
         } catch {
-          onError("Browser playback was blocked. Press play to continue.");
+          if (syncSequence === syncSequenceRef.current && state.version >= versionRef.current) {
+            onError("Browser playback was blocked. Press play to continue.");
+          }
         }
       } else {
         audio.pause();
