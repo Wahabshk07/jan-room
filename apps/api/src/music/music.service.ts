@@ -275,7 +275,7 @@ export class MusicService {
   async getQueue(roomId: string, userId: string) {
     await this.requireMember(roomId, userId);
     return this.prisma.roomQueueItem.findMany({
-      where: { roomId }, orderBy: { position: 'asc' },
+      where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }],
       include: { track: { select: trackSelect }, addedBy: { select: { id: true, profile: { select: { displayName: true } } } } },
     });
   }
@@ -396,7 +396,7 @@ export class MusicService {
           });
           queue.sort((a, b) =>
             b.votes.reduce((sum, vote) => sum + vote.value, 0) -
-            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position || a.trackId.localeCompare(b.trackId),
           );
           if (!queue[0]) throw new BadRequestException('Queue is empty');
           trackId = queue[0].trackId;
