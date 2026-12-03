@@ -157,4 +157,56 @@ describe('Rooms HTTP integration', () => {
     await request(server).delete(`/api/v1/rooms/${roomId}`)
       .set('Authorization', `Bearer ${hostToken}`).expect(200);
   });
+
+  it('serializes concurrent queue inserts and permits only one NEXT for a playback version', async () => {
+    const created = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ name: 'Playback race integration', visibility: 'PUBLIC', capacity: 5 }).expect(201);
+    const roomId = created.body.id as string;
+
+    const uploadTrack = async (title: string) => {
+      const response = await request(server).post('/api/v1/music/uploads')
+        .set('Authorization', `Bearer ${hostToken}`)
+        .field('title', title)
+        .field('licenseConfirmed', 'true')
+        .attach('file', Buffer.from('ID3phase-three-race-test'), { filename: `${title}.mp3`, contentType: 'audio/mpeg' })
+        .expect(201);
+      return response.body.id as string;
+    };
+    const [firstTrackId, secondTrackId] = await Promise.all([
+      uploadTrack('Concurrent first track'),
+      uploadTrack('Concurrent second track'),
+    ]);
+
+    const inserts = await Promise.all([
+      request(server).post(`/api/v1/rooms/${roomId}/queue`).set('Authorization', `Bearer ${hostToken}`).send({ trackId: firstTrackId }),
+      request(server).post(`/api/v1/rooms/${roomId}/queue`).set('Authorization', `Bearer ${hostToken}`).send({ trackId: secondTrackId }),
+    ]);
+    expect(inserts.map(result => result.status).sort()).toEqual([201, 201]);
+
+    const queue = await request(server).get(`/api/v1/rooms/${roomId}/queue`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(200);
+    expect(queue.body).toHaveLength(2);
+    expect(queue.body.map((item: { position: number }) => item.position).sort((a: number, b: number) => a - b)).toEqual([0, 1]);
+
+    const started = await request(server).post(`/api/v1/rooms/${roomId}/playback`)
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ action: 'PLAY', expectedVersion: 0 }).expect(201);
+    expect(started.body.version).toBe(1);
+
+    const nextCommands = await Promise.all([
+      request(server).post(`/api/v1/rooms/${roomId}/playback`)
+        .set('Authorization', `Bearer ${hostToken}`).send({ action: 'NEXT', expectedVersion: 1 }),
+      request(server).post(`/api/v1/rooms/${roomId}/playback`)
+        .set('Authorization', `Bearer ${hostToken}`).send({ action: 'NEXT', expectedVersion: 1 }),
+    ]);
+    expect(nextCommands.map(result => result.status).sort()).toEqual([201, 409]);
+
+    const finalState = await request(server).get(`/api/v1/rooms/${roomId}/playback`)
+      .set('Authorization', `Bearer ${hostToken}`).expect(200);
+    expect(finalState.body.version).toBe(2);
+    expect([firstTrackId, secondTrackId]).toContain(finalState.body.trackId);
+    expect(finalState.body.trackId).not.toBe(started.body.trackId);
+  });
+
 });
