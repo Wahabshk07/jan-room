@@ -51,12 +51,19 @@ export class SocialService {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`vote:${roomId}:${userId}`, 30, 60_000);
     if (value !== 1 && value !== -1) throw new BadRequestException('Vote must be 1 or -1');
-    const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
-    if (!item) throw new NotFoundException('Queue item not found');
-    await this.prisma.roomQueueVote.upsert({
-      where: { queueItemId_userId: { queueItemId: itemId, userId } },
-      create: { queueItemId: itemId, userId, value },
-      update: { value },
+    await this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { id: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      const item = await tx.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
+      if (!item) throw new NotFoundException('Queue item not found');
+      await tx.roomQueueVote.upsert({
+        where: { queueItemId_userId: { queueItemId: itemId, userId } },
+        create: { queueItemId: itemId, userId, value },
+        update: { value },
+      });
     });
     return this.queue(roomId, userId);
   }
@@ -124,6 +131,10 @@ export class SocialService {
     await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
+  private async lockRoom(tx: Prisma.TransactionClient, roomId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
+  }
+
   private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
@@ -140,6 +151,7 @@ export class SocialService {
     await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
       const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
       if (currentMember?.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can reorder the queue');
       const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
