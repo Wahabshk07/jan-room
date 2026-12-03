@@ -120,7 +120,7 @@ describe('SocialService stable message pagination', () => {
     })).reverse();
     const findMany = jest.fn()
       .mockResolvedValueOnce(allRows)
-      .mockResolvedValueOnce([allRows[allRows.length - 1]]);
+      .mockResolvedValueOnce([allRows[0]]);
     const service = new SocialService({
       roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomMessage: { findMany },
