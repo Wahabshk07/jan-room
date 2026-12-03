@@ -7,11 +7,18 @@ describe('SocialService', () => {
     roomMessage: { create: jest.fn(), findMany: jest.fn() },
     roomQueueItem: { findFirst: jest.fn(), findMany: jest.fn() },
     roomQueueVote: { upsert: jest.fn(), groupBy: jest.fn(), findMany: jest.fn() },
+    $transaction: jest.fn(),
   };
   let service: SocialService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) => work({
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: prisma.roomMember.findUnique },
+      roomQueueItem: { findFirst: prisma.roomQueueItem.findFirst },
+      roomQueueVote: { upsert: prisma.roomQueueVote.upsert },
+    }));
     service = new SocialService(prisma as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
     prisma.roomMember.findUnique.mockResolvedValue({ role: 'MEMBER', user: { profile: null } });
   });
