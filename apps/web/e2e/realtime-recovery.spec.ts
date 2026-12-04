@@ -97,7 +97,10 @@ test("room sockets survive a concurrent reconnect storm without losing room acce
   expect(room.status()).toBe(201);
   const roomId = (await room.json()).id as string;
   const tokens = await Promise.all(Array.from({ length: 12 }, (_, index) => register(request, `Reconnect Listener ${index}`)));
-  await Promise.all(tokens.map(token => request.post(`${api}/api/v1/rooms/${roomId}/join`, { headers: { Authorization: `Bearer ${token}` } }).then(response => expect(response.status()).toBe(201))));
+  for (const token of tokens) {
+    const joined = await request.post(`${api}/api/v1/rooms/${roomId}/join`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(joined.status(), await joined.text()).toBe(201);
+  }
 
   const sockets: Socket[] = [];
   try {
