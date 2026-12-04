@@ -26,7 +26,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
   @WebSocketServer() server!: Server;
   private revocationSweep?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService, private readonly metrics: MetricsService = { recordSocket: () => undefined } as MetricsService) {}
+  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService, private readonly metrics: MetricsService = { recordSocket: () => undefined } as MetricsService,
+  ) {}
 
   onModuleInit() {
     this.revocationSweep = setInterval(() => {
