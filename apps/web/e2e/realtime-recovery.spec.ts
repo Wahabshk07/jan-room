@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { io, type Socket } from "socket.io-client";
 
 const password = "JamRoom-recovery-test-2026";
@@ -8,7 +8,7 @@ const api = "http://127.0.0.1:4001";
 const email = () => `recovery-${crypto.randomUUID()}@example.com`;
 
 async function startApi(): Promise<ChildProcess> {
-  const child = spawn(process.execPath, [fileURLToPath(new URL("../../api/dist/main.js", import.meta.url))], {
+  const child = spawn(process.execPath, [resolve(process.cwd(), "../api/dist/main.js")], {
     cwd: process.cwd(),
     env: { ...process.env, API_PORT: "4001" },
     stdio: "ignore",
