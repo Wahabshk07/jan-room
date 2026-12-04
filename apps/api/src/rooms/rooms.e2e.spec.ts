@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../app.module';
+import { PrismaService } from '../database/prisma.service';
 
 describe('Rooms HTTP integration', () => {
   let app: INestApplication;
@@ -39,6 +40,34 @@ describe('Rooms HTTP integration', () => {
   });
 
   afterAll(async () => app.close());
+
+  it('catches up more than 100 chat messages with forward compound cursors', async () => {
+    const room = await request(server).post('/api/v1/rooms')
+      .set('Authorization', `Bearer ${hostToken}`)
+      .send({ name: 'Extended chat recovery', visibility: 'PUBLIC', capacity: 5 }).expect(201);
+    const userId = (await request(server).get('/api/v1/auth/me').set('Authorization', `Bearer ${hostToken}`)).body.id as string;
+    const roomId = room.body.id as string;
+    const start = new Date('2026-12-03T10:00:00.000Z');
+    await app.get(PrismaService).roomMessage.createMany({
+      data: Array.from({ length: 125 }, (_, index) => ({
+        roomId, userId, content: `missed-${index}`, createdAt: new Date(start.getTime() + index),
+      })),
+    });
+    const [first] = await app.get(PrismaService).roomMessage.findMany({
+      where: { roomId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 1, select: { id: true, createdAt: true },
+    });
+    let cursor = { after: first.createdAt.toISOString(), afterId: first.id };
+    const recovered: string[] = [];
+    while (cursor) {
+      const page = await request(server).get(`/api/v1/rooms/${roomId}/messages`)
+        .set('Authorization', `Bearer ${hostToken}`)
+        .query(cursor).expect(200);
+      recovered.push(...page.body.items.map((message: { id: string }) => message.id));
+      cursor = page.body.nextCursor;
+    }
+    expect(recovered).toHaveLength(124);
+    expect(new Set(recovered).size).toBe(124);
+  });
 
   it('serializes concurrent joins at the room capacity boundary', async () => {
     const created = await request(server).post('/api/v1/rooms')
