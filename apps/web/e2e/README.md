@@ -8,7 +8,7 @@ Playwright end-to-end tests for visible authentication and room workflows.
 
 ## Files
 
-- `auth.spec.ts` — Automated tests.
+- `realtime-recovery.spec.ts` — API process-restart persistence and concurrent socket reconnect-storm tests.
 - `rooms.spec.ts` — Automated tests.
 
 ## Safe change workflow
