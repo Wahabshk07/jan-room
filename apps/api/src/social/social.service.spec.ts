@@ -99,7 +99,44 @@ describe('SocialService stable message pagination', () => {
       .rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('rejects malformed message ids in a compound cursor', async () => {
+  it('supports forward catch-up cursors without gaps across equal timestamps', async () => {
+    const timestamp = new Date('2026-12-01T10:00:00.000Z');
+    const rows = Array.from({ length: 51 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      createdAt: timestamp,
+    }));
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+
+    const page = await service.messagePage('room-id', 'user-id', undefined, undefined, timestamp.toISOString(), rows[0].id);
+
+    expect(page.items).toHaveLength(50);
+    expect(page.items[0].id).toBe(rows[0].id);
+    expect(page.items[49].id).toBe(rows[49].id);
+    expect(page.nextCursor).toEqual({ after: timestamp.toISOString(), afterId: rows[49].id });
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { roomId: 'room-id', OR: [
+        { createdAt: { gt: timestamp } },
+        { createdAt: timestamp, id: { gt: rows[0].id } },
+      ] },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 51,
+    }));
+  });
+
+  it('rejects mixed forward and backward cursors', async () => {
+    const service = new SocialService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomMessage: { findMany: jest.fn() },
+    } as never, { consume: jest.fn().mockResolvedValue(undefined) } as never);
+    await expect(service.messagePage('room-id', 'user-id', '2026-12-01T10:00:00.000Z', '123e4567-e89b-42d3-a456-426614174000', '2026-12-01T10:00:00.000Z', '123e4567-e89b-42d3-a456-426614174000'))
+      .rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects malformed message ids in a compound cursor', async () =>
     const service = new SocialService({
       roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomMessage: { findMany: jest.fn() },
