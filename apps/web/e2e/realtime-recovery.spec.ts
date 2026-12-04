@@ -13,14 +13,19 @@ async function startApi(): Promise<ChildProcess> {
     env: { ...process.env, API_PORT: "4001" },
     stdio: "ignore",
   });
-  await expect.poll(async () => {
-    try { return (await fetch(`${api}/api/v1/health`)).status; } catch { return 0; }
-  }, { timeout: 30_000 }).toBe(200);
-  return child;
+  try {
+    await expect.poll(async () => {
+      try { return (await fetch(`${api}/api/v1/health`)).status; } catch { return 0; }
+    }, { timeout: 30_000 }).toBe(200);
+    return child;
+  } catch (error) {
+    child.kill("SIGTERM");
+    throw error;
+  }
 }
 
 async function stopApi(child: ChildProcess) {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null || child.signalCode !== null) return;
   await new Promise<void>(resolve => {
     child.once("exit", () => resolve());
     child.kill("SIGTERM");
