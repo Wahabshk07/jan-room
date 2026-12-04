@@ -15,6 +15,11 @@ Music catalog/provider adapters, uploads/storage, queue/playback orchestration a
 - `music-provider.registry.ts` — Provider registry.
 - `music-catalog-cache.service.ts` — Shared Redis search cache, negative cache, and provider-request locks.
 
+## Realtime presence and recovery
+
+- Presence counts distinct user IDs, not sockets, so multiple tabs for one user count as one participant; closing one tab leaves the other tabs present.
+- Socket reconnect joins the room again and restores the persisted queue/playback snapshot. The web client fetches all missed chat pages after its last known compound cursor and deduplicates replayed events by message ID.
+
 ## Catalog behavior
 
 - Room joins trigger a non-blocking Audius trending seed (up to 30 metadata records, at most once every six hours).
