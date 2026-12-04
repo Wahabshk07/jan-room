@@ -136,7 +136,7 @@ describe('SocialService stable message pagination', () => {
       .rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('rejects malformed message ids in a compound cursor', async () =>
+  it('rejects malformed message ids in a compound cursor', async () => {
     const service = new SocialService({
       roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomMessage: { findMany: jest.fn() },
