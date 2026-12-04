@@ -1,0 +1,38 @@
+name: Terraform validation
+
+on:
+  pull_request:
+    branches: [production]
+    paths:
+      - "infra/aws/**"
+      - ".github/workflows/terraform-validate.yml"
+  push:
+    branches: ["infra/**"]
+    paths:
+      - "infra/aws/**"
+      - ".github/workflows/terraform-validate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: Format
+        run: terraform fmt -check -recursive infra/aws/terraform
+      - name: Initialize without backend
+        working-directory: infra/aws/terraform
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        working-directory: infra/aws/terraform
+        run: terraform validate -no-color
