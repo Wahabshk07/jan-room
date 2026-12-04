@@ -35,7 +35,7 @@ jobs:
         with:
           terraform_version: 1.10.5
       - name: Check formatting
-        run: terraform fmt -check -recursive ..
+        run: terraform fmt -check -recursive infra/terraform
         working-directory: .
       - name: Initialize without remote backend
         run: terraform init -backend=false -input=false
