@@ -34,7 +34,7 @@ function errorCode(status: number): ProviderErrorCode {
 export async function fetchProviderJson<T>(
   provider: string,
   input: string | URL,
-  init: RequestInit = {},
+  init: Omit<Parameters<typeof fetch>[1], 'signal'> = {},
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<T> {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
