@@ -297,3 +297,27 @@ describe('MusicService queue removal consistency', () => {
     expect(tx.roomQueueItem.delete).not.toHaveBeenCalled();
   });
 });
+
+describe('MusicService upload byte validation', () => {
+  const metadata = { title: 'Test upload', licenseConfirmed: true };
+  const serviceWith = (storage = { save: jest.fn(), remove: jest.fn() }) =>
+    new MusicService({} as never, storage as never, {} as never, {} as never);
+
+  it('rejects a claimed file size that differs from the actual buffer length', async () => {
+    const service = serviceWith();
+    await expect(service.createUpload('user-id', {
+      buffer: Buffer.from('ID3audio'), size: 999,
+    }, metadata)).rejects.toThrow('Audio file size does not match its content');
+  });
+
+  it('rejects oversized content based on actual bytes before storage', async () => {
+    const storage = { save: jest.fn(), remove: jest.fn() };
+    const service = serviceWith(storage);
+    const buffer = Buffer.alloc(25 * 1024 * 1024 + 1);
+    buffer.write('ID3');
+    await expect(service.createUpload('user-id', {
+      buffer, size: buffer.length,
+    }, metadata)).rejects.toThrow('Audio file exceeds the 25 MB limit');
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+});
