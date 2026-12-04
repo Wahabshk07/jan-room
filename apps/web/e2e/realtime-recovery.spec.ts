@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { io, type Socket } from "socket.io-client";
 
 const password = "JamRoom-recovery-test-2026";
@@ -7,7 +8,7 @@ const api = "http://127.0.0.1:4001";
 const email = () => `recovery-${crypto.randomUUID()}@example.com`;
 
 async function startApi(): Promise<ChildProcess> {
-  const child = spawn(process.execPath, ["apps/api/dist/main.js"], {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../../api/dist/main.js", import.meta.url))], {
     cwd: process.cwd(),
     env: { ...process.env, API_PORT: "4001" },
     stdio: "ignore",
@@ -83,6 +84,8 @@ test("room queue, playback and chat recover after the API process restarts", asy
 });
 
 test("room sockets survive a concurrent reconnect storm without losing room access", async ({ request }) => {
+  const server = await startApi();
+  try {
   const hostToken = await register(request, "Reconnect Stress Host");
   const hostAuth = { Authorization: `Bearer ${hostToken}` };
   const room = await request.post(`${api}/api/v1/rooms`, { headers: hostAuth, data: { name: "Reconnect stress", visibility: "PUBLIC", capacity: 20 } });
@@ -108,5 +111,8 @@ test("room sockets survive a concurrent reconnect storm without losing room acce
     }
   } finally {
     sockets.forEach(socket => socket.disconnect());
+  }
+  } finally {
+    await stopApi(server);
   }
 });
