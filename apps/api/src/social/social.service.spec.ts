@@ -171,12 +171,8 @@ describe('SocialService stable message pagination', () => {
       beforeId: '00000000-0000-4000-8000-000000000002',
     });
 
-    const second = await service.messagePage(
-      'room-id',
-      'user-id',
-      first.nextCursor!.before,
-      first.nextCursor!.beforeId,
-    );
+    const cursor = first.nextCursor as { before: string; beforeId: string };
+    const second = await service.messagePage('room-id', 'user-id', cursor.before, cursor.beforeId);
     const combinedIds = [...second.items, ...first.items].map(message => message.id);
 
     expect(second.items).toHaveLength(1);
