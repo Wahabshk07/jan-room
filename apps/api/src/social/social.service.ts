@@ -39,7 +39,7 @@ export class SocialService {
     const page = rows.slice(0, 50);
     const edge = page[page.length - 1];
     return {
-      items: after || !before ? page : page.reverse(),
+      items: after ? page : page.reverse(),
       hasMore,
       nextCursor: hasMore && edge ? { ...(after ? { after: edge.createdAt.toISOString(), afterId: edge.id } : { before: edge.createdAt.toISOString(), beforeId: edge.id }) } : null,
     };
