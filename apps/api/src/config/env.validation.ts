@@ -34,7 +34,6 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(`API environment validation failed: ${issues}`);
   }
   if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send password reset emails');
-  if (result.data.NODE_ENV === 'production' && !result.data.METRICS_TOKEN) throw new Error('METRICS_TOKEN is required in production to protect the metrics endpoint');
   if (result.data.API_REPLICAS > 1) throw new Error('Jam Room currently requires one API replica; configure a shared Socket.IO Redis adapter before scaling horizontally');
   return result.data;
 }
