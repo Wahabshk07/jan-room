@@ -86,7 +86,7 @@ export class AudiusAdapter implements MusicProviderAdapter {
     const url = new URL('https://api.audius.co/v1/tracks/search');
     url.search = new URLSearchParams({ query: query.trim(), limit: String(Math.min(limit, 10)) }).toString();
     const payload = await fetchProviderJson<{ data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> }>('Audius', url, { headers: { 'x-api-key': apiKey } });
-    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id, title: track.title, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
+    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id!, title: track.title!, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
   }
   async trending(limit: number): Promise<ProviderTrack[]> {
     const url = new URL('https://api.audius.co/v1/tracks/trending');
@@ -97,7 +97,7 @@ export class AudiusAdapter implements MusicProviderAdapter {
     const apiKey = this.config.get<string>('AUDIUS_API_KEY');
     const payload = await fetchProviderJson<{ data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> }>('Audius', url, apiKey ? { headers: { 'x-api-key': apiKey } } : {}, 7000);
     return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({
-      provider: this.id, providerTrackId: track.id, title: track.title,
+      provider: this.id, providerTrackId: track.id!, title: track.title!,
       artist: track.user?.name ?? null,
       durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)),
       artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null,
