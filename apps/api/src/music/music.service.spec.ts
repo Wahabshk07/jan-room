@@ -297,3 +297,84 @@ describe('MusicService queue removal consistency', () => {
     expect(tx.roomQueueItem.delete).not.toHaveBeenCalled();
   });
 });
+
+describe('MusicService upload byte validation', () => {
+  const metadata = { title: 'Test upload', licenseConfirmed: true };
+  const serviceWith = (storage = { save: jest.fn(), remove: jest.fn() }) =>
+    new MusicService({} as never, storage as never, {} as never, {} as never);
+
+  it('rejects a claimed file size that differs from the actual buffer length', async () => {
+    const service = serviceWith();
+    await expect(service.createUpload('user-id', {
+      buffer: Buffer.from('ID3audio'), size: 999,
+    }, metadata)).rejects.toThrow('Audio file size does not match its content');
+  });
+
+  it('rejects oversized content based on actual bytes before storage', async () => {
+    const storage = { save: jest.fn(), remove: jest.fn() };
+    const service = serviceWith(storage);
+    const buffer = Buffer.alloc(25 * 1024 * 1024 + 1);
+    buffer.write('ID3');
+    await expect(service.createUpload('user-id', {
+      buffer, size: buffer.length,
+    }, metadata)).rejects.toThrow('Audio file exceeds the 25 MB limit');
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('MusicService uploaded audio access control', () => {
+  const upload = {
+    id: 'track-id', provider: 'UPLOAD', uploadedById: 'owner-id',
+    isAvailable: true, storageKey: 'private-audio.mp3',
+    mimeType: 'audio/mpeg', fileSizeBytes: 128,
+  };
+  const makeService = (overrides: Record<string, unknown> = {}) => {
+    const storage = { open: jest.fn().mockReturnValue({ pipe: jest.fn(), on: jest.fn() }) };
+    const prisma = {
+      musicTrack: { findUnique: jest.fn().mockResolvedValue(upload) },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomQueueItem: { findFirst: jest.fn().mockResolvedValue({ id: 'queue-item' }) },
+      roomPlaybackState: { findFirst: jest.fn().mockResolvedValue(null) },
+      ...overrides,
+    };
+    return { service: new MusicService(prisma as never, storage as never, {} as never, {} as never), storage, prisma };
+  };
+
+  it('allows the upload owner to stream their own file', async () => {
+    const { service, storage } = makeService();
+    const result = await service.streamTrack('track-id', 'owner-id');
+    expect(storage.open).toHaveBeenCalledWith('private-audio.mp3');
+    expect(result.mimeType).toBe('audio/mpeg');
+  });
+
+  it('denies another user without room context', async () => {
+    const { service, storage } = makeService();
+    await expect(service.streamTrack('track-id', 'other-user')).rejects.toThrow('You cannot access this upload');
+    expect(storage.open).not.toHaveBeenCalled();
+  });
+
+  it('denies a room member when the upload is neither queued nor playing', async () => {
+    const { service, storage, prisma } = makeService({
+      roomQueueItem: { findFirst: jest.fn().mockResolvedValue(null) },
+      roomPlaybackState: { findFirst: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(service.streamTrack('track-id', 'other-user', 'room-id')).rejects.toThrow('This upload is not shared in this room');
+    expect(prisma.roomMember.findUnique).toHaveBeenCalled();
+    expect(storage.open).not.toHaveBeenCalled();
+  });
+
+  it('allows a room member to stream an upload shared in that room', async () => {
+    const { service, storage } = makeService();
+    await service.streamTrack('track-id', 'other-user', 'room-id');
+    expect(storage.open).toHaveBeenCalledWith('private-audio.mp3');
+  });
+
+  it('denies users who are not members of the requested room', async () => {
+    const { service, storage } = makeService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(service.streamTrack('track-id', 'other-user', 'room-id')).rejects.toThrow('Room not found');
+    expect(storage.open).not.toHaveBeenCalled();
+  });
+});

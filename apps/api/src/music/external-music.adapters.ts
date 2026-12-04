@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MusicProviderAdapter, ProviderTrack } from './music-provider.interface';
+import { fetchProviderJson } from './provider-http';
 
 @Injectable()
 export class YouTubeAdapter implements MusicProviderAdapter {
@@ -15,13 +16,11 @@ export class YouTubeAdapter implements MusicProviderAdapter {
       key, part: 'snippet', type: 'video', videoEmbeddable: 'true',
       safeSearch: 'moderate', maxResults: String(Math.min(limit, 10)), q: query.trim(),
     }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error(`YouTube search failed: ${response.status}`);
-    const data = await response.json() as { items?: Array<{ id: { videoId: string }; snippet: { title: string; channelTitle: string; thumbnails?: { medium?: { url: string } } } }> };
-    return (data.items ?? []).filter(item => item.id?.videoId).map(({ id, snippet }) => ({
-      provider: this.id, providerTrackId: id.videoId, title: snippet.title,
-      artist: snippet.channelTitle, durationMs: 0,
-      artworkUrl: snippet.thumbnails?.medium?.url ?? null, playbackKind: 'EMBEDDED_PLAYER',
+    const data = await fetchProviderJson<{ items?: Array<{ id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string; thumbnails?: { medium?: { url: string } } } }> }>('YouTube', url);
+    return (data.items ?? []).filter(item => item.id?.videoId && item.snippet?.title).map(item => ({
+      provider: this.id, providerTrackId: item.id!.videoId!, title: item.snippet!.title!,
+      artist: item.snippet!.channelTitle ?? null, durationMs: 0,
+      artworkUrl: item.snippet!.thumbnails?.medium?.url ?? null, playbackKind: 'EMBEDDED_PLAYER',
     }));
   }
 
@@ -45,13 +44,11 @@ export class SpotifyAdapter implements MusicProviderAdapter {
       q: query.trim(), type: 'track', limit: String(Math.min(limit, 10)),
       market: this.config.get<string>('SPOTIFY_MARKET') ?? 'PK',
     }).toString();
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error(`Spotify search failed: ${response.status}`);
-    const data = await response.json() as { tracks?: { items?: Array<{ id: string; name: string; duration_ms: number; artists: Array<{ name: string }>; album: { images?: Array<{ url: string }> } }> } };
-    return (data.tracks?.items ?? []).map(track => ({
-      provider: this.id, providerTrackId: track.id, title: track.name,
-      artist: track.artists.map(artist => artist.name).join(', ') || null,
-      durationMs: track.duration_ms, artworkUrl: track.album.images?.[0]?.url ?? null,
+    const data = await fetchProviderJson<{ tracks?: { items?: Array<{ id?: string; name?: string; duration_ms?: number; artists?: Array<{ name?: string }>; album?: { images?: Array<{ url: string }> } }> } }>('Spotify', url, { headers: { Authorization: `Bearer ${token}` } });
+    return (data.tracks?.items ?? []).filter(track => track.id && track.name).map(track => ({
+      provider: this.id, providerTrackId: track.id!, title: track.name!,
+      artist: (track.artists ?? []).map(artist => artist.name).filter(Boolean).join(', ') || null,
+      durationMs: Math.max(0, track.duration_ms ?? 0), artworkUrl: track.album?.images?.[0]?.url ?? null,
       playbackKind: 'EXTERNAL_DEVICE',
     }));
   }
@@ -63,19 +60,17 @@ export class SpotifyAdapter implements MusicProviderAdapter {
     const id = this.config.get<string>('SPOTIFY_CLIENT_ID');
     const secret = this.config.get<string>('SPOTIFY_CLIENT_SECRET');
     if (!id || !secret) return '';
-    const response = await fetch('https://accounts.spotify.com/api/token', {
+    const data = await fetchProviderJson<{ access_token?: string; expires_in?: number }>('Spotify', 'https://accounts.spotify.com/api/token', {
       method: 'POST',
       headers: {
         Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: 'grant_type=client_credentials',
-      signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) throw new Error(`Spotify authorization failed: ${response.status}`);
-    const data = await response.json() as { access_token: string; expires_in: number };
+    if (!data.access_token || !Number.isFinite(data.expires_in)) throw new Error('Spotify provider request failed (INVALID_RESPONSE)');
     this.token = data.access_token;
-    this.expiresAt = Date.now() + Math.max(0, data.expires_in - 60) * 1000;
+    this.expiresAt = Date.now() + Math.max(0, data.expires_in! - 60) * 1000;
     return this.token;
   }
 }
@@ -90,10 +85,8 @@ export class AudiusAdapter implements MusicProviderAdapter {
     if (!apiKey || !query.trim()) return [];
     const url = new URL('https://api.audius.co/v1/tracks/search');
     url.search = new URLSearchParams({ query: query.trim(), limit: String(Math.min(limit, 10)) }).toString();
-    const response = await fetch(url, { headers: { 'x-api-key': apiKey }, signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error('Audius search failed: ' + response.status);
-    const payload = await response.json() as { data?: Array<{ id: string; title: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> };
-    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id, title: track.title, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
+    const payload = await fetchProviderJson<{ data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> }>('Audius', url, { headers: { 'x-api-key': apiKey } });
+    return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({ provider: this.id, providerTrackId: track.id!, title: track.title!, artist: track.user?.name ?? null, durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)), artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null, playbackKind: 'DIRECT_AUDIO' }));
   }
   async trending(limit: number): Promise<ProviderTrack[]> {
     const url = new URL('https://api.audius.co/v1/tracks/trending');
@@ -102,14 +95,9 @@ export class AudiusAdapter implements MusicProviderAdapter {
       time: 'week',
     }).toString();
     const apiKey = this.config.get<string>('AUDIUS_API_KEY');
-    const response = await fetch(url, {
-      ...(apiKey ? { headers: { 'x-api-key': apiKey } } : {}),
-      signal: AbortSignal.timeout(7000),
-    });
-    if (!response.ok) throw new Error('Audius trending request failed: ' + response.status);
-    const payload = await response.json() as { data?: Array<{ id: string; title: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> };
+    const payload = await fetchProviderJson<{ data?: Array<{ id?: string; title?: string; duration?: number; user?: { name?: string }; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string } }> }>('Audius', url, apiKey ? { headers: { 'x-api-key': apiKey } } : {}, 7000);
     return (payload.data ?? []).filter(track => track.id && track.title).map(track => ({
-      provider: this.id, providerTrackId: track.id, title: track.title,
+      provider: this.id, providerTrackId: track.id!, title: track.title!,
       artist: track.user?.name ?? null,
       durationMs: Math.max(0, Math.round((track.duration ?? 0) * 1000)),
       artworkUrl: track.artwork?.['480x480'] ?? track.artwork?.['150x150'] ?? track.artwork?.['1000x1000'] ?? null,

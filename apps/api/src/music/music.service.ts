@@ -211,11 +211,12 @@ export class MusicService {
     title: string; artist?: string; licenseConfirmed: boolean;
   }) {
     if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
+    if (file.size !== file.buffer.length) throw new BadRequestException('Audio file size does not match its content');
+    if (file.buffer.length > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
     if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
     const detected = this.detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
-    if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     const key = await this.storage.save(file.buffer, detected.extension);
     try {
       return await this.prisma.musicTrack.create({
