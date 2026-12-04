@@ -217,7 +217,6 @@ export class MusicService {
     if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
     const detected = this.detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
-    if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     const key = await this.storage.save(file.buffer, detected.extension);
     try {
       return await this.prisma.musicTrack.create({
