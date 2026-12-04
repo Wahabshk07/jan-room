@@ -4,7 +4,7 @@
 
 `tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks API liveness before load and dependency readiness afterward. When a test token and room ID are supplied, it samples chat-history reads once per 120 iterations so the test does not mistake the per-user API rate limit for server capacity.
 
-This is an HTTP/API baseline, not a Socket.IO concurrency, chat fan-out, synchronized playback, provider API or media-bandwidth test. Those need separate workload profiles before drawing conclusions about those systems.
+This is an HTTP/API baseline, not a Socket.IO concurrency, chat fan-out, synchronized playback, provider API or media-bandwidth test. The API exposes aggregate Socket.IO event counters at `/metrics`, but those counters do not measure event delivery latency or fan-out. Do not claim realtime capacity from this HTTP-only profile.
 
 ## Profiles
 
