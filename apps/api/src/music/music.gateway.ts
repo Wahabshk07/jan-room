@@ -147,6 +147,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
+    this.metrics.recordSocket('playback:command');
     if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
