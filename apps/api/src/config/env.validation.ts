@@ -4,6 +4,7 @@ const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_REPLICAS: z.coerce.number().int().min(1).default(1),
+  METRICS_TOKEN: z.string().min(32).optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().optional().refine(
     (value) => !value || value.split(',').every((origin) => z.string().url().safeParse(origin.trim()).success),
