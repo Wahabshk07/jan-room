@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Room chat, queue voting/reordering, social endpoints and Redis-backed rate limiting.
+Room chat with stable backward/forward compound cursors for history and reconnect catch-up, queue voting/reordering, social endpoints and Redis-backed rate limiting.
 
 ## Files
 
