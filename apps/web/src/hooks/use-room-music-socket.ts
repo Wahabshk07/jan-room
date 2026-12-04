@@ -86,7 +86,7 @@ export function useRoomMusicSocket(roomId: string, accessToken: string | null, e
         const previousLatest = messagesRef.current.at(-1);
         void (async () => {
           const recovered: RoomChatMessage[] = [];
-          let cursor = previousLatest && { after: previousLatest.createdAt, afterId: previousLatest.id };
+          let cursor: { after: string; afterId: string } | null = previousLatest ? { after: previousLatest.createdAt, afterId: previousLatest.id } : null;
           while (cursor && socketRef.current === socket) {
             const page = await fetchMessagesAfter(cursor.after, cursor.afterId);
             recovered.push(...page.items);
