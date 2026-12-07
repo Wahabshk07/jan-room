@@ -1,0 +1,9 @@
+aws_region = "ap-south-1"
+environment = "aws-migration"
+web_domain = "app.example.com"
+api_domain = "api.example.com"
+certificate_arn = "arn:aws:acm:ap-south-1:ACCOUNT_ID:certificate/CERTIFICATE_ID"
+web_image = "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/jam-room-aws-migration-web:bootstrap"
+api_image = "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/jam-room-aws-migration-api:bootstrap"
+web_desired_count = 0
+api_desired_count = 0
