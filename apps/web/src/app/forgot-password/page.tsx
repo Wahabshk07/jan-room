@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { ArrowLeft, ArrowUpRight, LoaderCircle, Headphones } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
+import { AuthLayout } from "@/components/auth-layout";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -11,10 +15,14 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setMessage(""); setLoading(true);
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setLoading(true);
     try {
       const response = await fetch("/api/bff/auth/forgot-password", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim() }),
       });
       const result = await response.json();
@@ -22,22 +30,31 @@ export default function ForgotPasswordPage() {
       setMessage(result.message);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Please try again.");
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
-  return <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-12">
-    <Link href="/login" className="mb-10 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft size={14}/> Back to log in</Link>
-    <div className="jr-panel p-7 sm:p-10">
-      <span className="mb-8 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-[#160d09]"><Headphones size={19}/></span>
-      <p className="jr-eyebrow">ACCOUNT RECOVERY</p>
-      <h1 className="jr-display mt-3 text-4xl">Forgot your password?</h1>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">Enter the email address linked to your account. If it exists, we’ll send you a secure reset link.</p>
-      <form onSubmit={submit} className="mt-8 space-y-5">
-        <label className="block"><span className="jr-field-label">Email address</span><input className="jr-input" type="email" required maxLength={254} autoComplete="email" value={email} onChange={event=>setEmail(event.target.value)} placeholder="you@example.com"/></label>
-        {error && <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-xs text-destructive">{error}</p>}
-        {message && <p role="status" className="rounded-xl border border-success/20 bg-success/10 px-4 py-3 text-xs leading-5 text-success">{message}</p>}
-        <button disabled={loading} className="jr-button-primary w-full">{loading?<LoaderCircle size={16} className="animate-spin"/>:"Send reset link"}{!loading&&<ArrowUpRight size={15}/>}</button>
-      </form>
-    </div>
-  </main>;
+  return (
+    <AuthLayout
+      eyebrow="Account recovery"
+      title="Forgot your password?"
+      description="Enter the email address linked to your account. If it exists, we'll send you a secure reset link."
+      footer={<Link href="/login" className="inline-flex items-center gap-2 font-medium text-primary underline-offset-4 hover:underline"><ArrowLeft size={14} /> Back to log in</Link>}
+    >
+      {message ? (
+        <div role="status" className="border border-success/30 bg-success/5 p-4">
+          <div className="flex items-center gap-2 font-medium text-success"><CheckCircle2 size={18} /> Check your inbox</div>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{message}</p>
+          <Button type="button" variant="outline" className="mt-5 w-full" onClick={() => setMessage("")}>Send another link</Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-5">
+          <div className="space-y-2"><Label htmlFor="recovery-email">Email address</Label><Input id="recovery-email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></div>
+          {error && <p role="alert" className="border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">{error}</p>}
+          <Button type="submit" disabled={loading} className="h-11 w-full rounded-md font-semibold">{loading ? <LoaderCircle size={16} className="animate-spin" /> : <>Send reset link <ArrowRight size={16} /></>}</Button>
+        </form>
+      )}
+    </AuthLayout>
+  );
 }

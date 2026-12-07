@@ -4,19 +4,21 @@
 
 ## Purpose
 
-Registration page route; server-side validation remains authoritative.
+Registration route (the signup experience). The shared authentication form submits registration through the BFF; server-side validation remains authoritative.
 
 ## Files
 
-- `page.tsx` — Next.js page.
+- `page.tsx` — Renders `AuthForm` in register mode.
+
+## Design
+
+Shares the same `AuthLayout` and shadcn-style Button, Input and Label primitives as login. Keep the signup experience visually consistent and shadow-free.
 
 ## Safe change workflow
 
-1. Read this guide and its parent guide.
-2. Keep responsibilities in their owning folder; avoid duplicating domain rules.
-3. Validate untrusted input and authorize on the server where applicable.
-4. Add/update tests for changed behavior.
-5. Update this guide and related diagrams when behavior or ownership changes.
+1. Preserve the BFF registration contract and server-side validation.
+2. Keep display-name, email and password constraints aligned with API rules.
+3. Run web lint, typecheck and relevant authentication Playwright tests.
 
 ## Navigation
 
