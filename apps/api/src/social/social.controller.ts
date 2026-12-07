@@ -14,8 +14,8 @@ export class SocialController {
   constructor(private readonly social: SocialService) {}
 
   @Get('messages')
-  messages(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Query('before') before?: string, @Query('beforeId') beforeId?: string) {
-    return this.social.messages(roomId, req.user.userId, before, beforeId);
+  messages(@Param('roomId', ParseUUIDPipe) roomId: string, @Req() req: AuthRequest, @Query('before') before?: string, @Query('beforeId') beforeId?: string, @Query('after') after?: string, @Query('afterId') afterId?: string) {
+    return this.social.messagePage(roomId, req.user.userId, before, beforeId, after, afterId);
   }
 
   @Post('messages')

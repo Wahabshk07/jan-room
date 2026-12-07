@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRoomMusicSocket } from "@/hooks/use-room-music-socket";
+import type { RoomChatMessage } from "@/hooks/room-music.types";
 import type { MusicQueueItem } from "../types";
 import { createMusicApiClient } from "../services/music-api";
 import { useMusicLibrary } from "./use-music-library";
@@ -20,6 +21,12 @@ export function useRoomMusicPage(
     [accessToken],
   );
 
+  const fetchMessagesAfter = useCallback(
+    (after: string, afterId: string) => request<{ items: RoomChatMessage[]; nextCursor: { after: string; afterId: string } | null }>(
+      `rooms/${roomId}/messages?after=${encodeURIComponent(after)}&afterId=${encodeURIComponent(afterId)}`,
+    ),
+    [request, roomId],
+  );
   const {
     onlineCount,
     playing,
@@ -30,7 +37,7 @@ export function useRoomMusicPage(
     notifyTrackEnded,
     notifyQueueChanged,
     error: liveError,
-  } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue);
+  } = useRoomMusicSocket(roomId, accessToken, !loading, setQueue, fetchMessagesAfter);
 
   const library = useMusicLibrary({
     accessToken,

@@ -17,22 +17,32 @@ export class SocialService {
   }
 
   async messages(roomId: string, userId: string, before?: string, beforeId?: string) {
+    return (await this.messagePage(roomId, userId, before, beforeId)).items;
+  }
+
+  async messagePage(roomId: string, userId: string, before?: string, beforeId?: string, after?: string, afterId?: string) {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`messages:${roomId}:${userId}`, 60, 60_000);
-    if (before && (!Number.isFinite(Date.parse(before)) || Number.isNaN(new Date(before).getTime()))) throw new BadRequestException('Invalid message cursor');
-    if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId)) throw new BadRequestException('Invalid message cursor');
-    const cursorDate = before ? new Date(before) : null;
-    const cursorWhere = cursorDate
-      ? beforeId
-        ? { OR: [{ createdAt: { lt: cursorDate } }, { createdAt: cursorDate, id: { lt: beforeId } }] }
-        : { createdAt: { lt: cursorDate } }
-      : {};
-    const items = await this.prisma.roomMessage.findMany({
+    if (Boolean(before) !== Boolean(beforeId) || Boolean(after) !== Boolean(afterId) || (before && after)) throw new BadRequestException('Provide one complete message cursor');
+    const cursor = before ?? after;
+    const cursorId = beforeId ?? afterId;
+    if (cursor && (!Number.isFinite(Date.parse(cursor)) || Number.isNaN(new Date(cursor).getTime()))) throw new BadRequestException('Invalid message cursor');
+    if (cursorId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursorId)) throw new BadRequestException('Invalid message cursor');
+    const date = cursor ? new Date(cursor) : null;
+    const cursorWhere = date && cursorId ? { OR: [{ createdAt: { [after ? 'gt' : 'lt']: date } }, { createdAt: date, id: { [after ? 'gt' : 'lt']: cursorId } }] } : {};
+    const rows = await this.prisma.roomMessage.findMany({
       where: { roomId, ...cursorWhere },
-      take: 50, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 51, orderBy: [{ createdAt: after ? 'asc' : 'desc' }, { id: after ? 'asc' : 'desc' }],
       include: { user: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } } },
     });
-    return items.reverse();
+    const hasMore = rows.length > 50;
+    const page = rows.slice(0, 50);
+    const edge = page[page.length - 1];
+    return {
+      items: after ? page : page.reverse(),
+      hasMore,
+      nextCursor: hasMore && edge ? { ...(after ? { after: edge.createdAt.toISOString(), afterId: edge.id } : { before: edge.createdAt.toISOString(), beforeId: edge.id }) } : null,
+    };
   }
 
   async sendMessage(roomId: string, userId: string, content: string) {
@@ -51,12 +61,19 @@ export class SocialService {
     await this.requireMember(roomId, userId);
     await this.limiter.consume(`vote:${roomId}:${userId}`, 30, 60_000);
     if (value !== 1 && value !== -1) throw new BadRequestException('Vote must be 1 or -1');
-    const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
-    if (!item) throw new NotFoundException('Queue item not found');
-    await this.prisma.roomQueueVote.upsert({
-      where: { queueItemId_userId: { queueItemId: itemId, userId } },
-      create: { queueItemId: itemId, userId, value },
-      update: { value },
+    await this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { id: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      const item = await tx.roomQueueItem.findFirst({ where: { id: itemId, roomId }, select: { id: true } });
+      if (!item) throw new NotFoundException('Queue item not found');
+      await tx.roomQueueVote.upsert({
+        where: { queueItemId_userId: { queueItemId: itemId, userId } },
+        create: { queueItemId: itemId, userId, value },
+        update: { value },
+      });
     });
     return this.queue(roomId, userId);
   }
@@ -90,7 +107,7 @@ export class SocialService {
       score: scores.get(item.id)?.score ?? 0,
       voteCount: scores.get(item.id)?.voteCount ?? 0,
       myVote: myVotes.get(item.id) ?? 0,
-    })).sort((a, b) => b.score - a.score || a.position - b.position);
+    })).sort((a, b) => b.score - a.score || a.position - b.position || a.id.localeCompare(b.id));
   }
 
   async throttleRoomJoin(userId: string) {
@@ -124,12 +141,16 @@ export class SocialService {
     await this.limiter.consume(`playback:${roomId}:${userId}`, 30, 10_000);
   }
 
+  private async lockRoom(tx: Prisma.TransactionClient, roomId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
+  }
+
   private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2034' || attempt === 2) throw error;
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) || !['P2002', 'P2034'].includes(error.code) || attempt === 2) throw error;
       }
     }
     throw new Error('Serializable transaction retry limit reached');
@@ -140,9 +161,10 @@ export class SocialService {
     await this.limiter.consume(`reorder:${roomId}:${userId}`, 10, 60_000);
     if (member.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the host can reorder the queue');
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
       const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { role: true } });
       if (currentMember?.role !== RoomMemberRole.HOST) throw new ForbiddenException('Only the room host can reorder the queue');
-      const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' }, select: { id: true, position: true } });
+      const items = await tx.roomQueueItem.findMany({ where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, position: true } });
       const index = items.findIndex(item => item.id === itemId);
       if (index < 0) throw new NotFoundException('Queue item not found');
       const target = items[index + (direction === 'UP' ? -1 : 1)];
@@ -152,7 +174,7 @@ export class SocialService {
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: temporary } });
       await tx.roomQueueItem.update({ where: { id: target.id }, data: { position: current.position } });
       await tx.roomQueueItem.update({ where: { id: current.id }, data: { position: target.position } });
-      return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: { position: 'asc' } });
+      return tx.roomQueueItem.findMany({ where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
     });
   }
 }

@@ -211,11 +211,12 @@ export class MusicService {
     title: string; artist?: string; licenseConfirmed: boolean;
   }) {
     if (!file?.buffer?.length) throw new BadRequestException('Audio file is required');
+    if (file.size !== file.buffer.length) throw new BadRequestException('Audio file size does not match its content');
+    if (file.buffer.length > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     if (!metadata.licenseConfirmed) throw new BadRequestException('You must confirm that you have the rights to upload this audio');
     if (!metadata.title?.trim() || metadata.title.trim().length > 200 || (metadata.artist?.length ?? 0) > 200) throw new BadRequestException('Invalid audio title or artist');
     const detected = this.detectAudio(file.buffer);
     if (!detected) throw new BadRequestException('Unsupported audio content. Upload MP3, WAV, FLAC or M4A audio.');
-    if (file.size > 25 * 1024 * 1024) throw new BadRequestException('Audio file exceeds the 25 MB limit');
     const key = await this.storage.save(file.buffer, detected.extension);
     try {
       return await this.prisma.musicTrack.create({
@@ -275,9 +276,14 @@ export class MusicService {
   async getQueue(roomId: string, userId: string) {
     await this.requireMember(roomId, userId);
     return this.prisma.roomQueueItem.findMany({
-      where: { roomId }, orderBy: { position: 'asc' },
+      where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }],
       include: { track: { select: trackSelect }, addedBy: { select: { id: true, profile: { select: { displayName: true } } } } },
     });
+  }
+
+  private async lockRoom(tx: Prisma.TransactionClient, roomId: string): Promise<void> {
+    // Lock the stable parent row: unlike playback state, it exists before the first command.
+    await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${roomId}::uuid FOR UPDATE`;
   }
 
   private async serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
@@ -303,6 +309,9 @@ export class MusicService {
     });
     if (!track) throw new NotFoundException('Track not found or not accessible');
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({ where: { roomId_userId: { roomId, userId } }, select: { id: true } });
+      if (!currentMember) throw new NotFoundException('Room not found');
       const aggregate = await tx.roomQueueItem.aggregate({ where: { roomId }, _max: { position: true }, _count: { _all: true } });
       if (aggregate._count._all >= 100) throw new BadRequestException('Room queue is full (100 tracks maximum)');
       return tx.roomQueueItem.create({
@@ -313,12 +322,30 @@ export class MusicService {
   }
 
   async removeQueueItem(roomId: string, itemId: string, userId: string) {
-    const member = await this.requireMember(roomId, userId);
-    const item = await this.prisma.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
-    if (!item) throw new NotFoundException('Queue item not found');
-    if (member.role !== RoomMemberRole.HOST && item.addedById !== userId) throw new ForbiddenException('You can only remove tracks you added');
-    await this.prisma.roomQueueItem.delete({ where: { id: itemId } });
-    return { success: true };
+    return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const item = await tx.roomQueueItem.findFirst({ where: { id: itemId, roomId } });
+      if (!item) throw new NotFoundException('Queue item not found');
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { role: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      if (currentMember.role !== RoomMemberRole.HOST && item.addedById !== userId) {
+        throw new ForbiddenException('You can only remove tracks you added');
+      }
+      await tx.roomQueueItem.delete({ where: { id: itemId } });
+      // Compact positions while holding the room lock so concurrent inserts/reorders cannot collide.
+      const remaining = await tx.roomQueueItem.findMany({
+        where: { roomId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true },
+      });
+      for (let index = 0; index < remaining.length; index += 1) {
+        await tx.roomQueueItem.update({ where: { id: remaining[index].id }, data: { position: -(index + 1) } });
+      }
+      for (let index = 0; index < remaining.length; index += 1) {
+        await tx.roomQueueItem.update({ where: { id: remaining[index].id }, data: { position: index } });
+      }
+      return { success: true };
+    });
   }
 
   async getPlayback(roomId: string, userId: string) {
@@ -329,10 +356,7 @@ export class MusicService {
   }
 
   async commandPlayback(roomId: string, userId: string, dto: PlaybackCommandDto) {
-    const member = await this.requireMember(roomId, userId);
-    if (member.role !== RoomMemberRole.HOST && !['PLAY', 'PAUSE'].includes(dto.action)) {
-      throw new ForbiddenException('Only the host can skip, stop, or seek playback');
-    }
+    await this.requireMember(roomId, userId);
 
     if (dto.action === 'PLAY' && dto.trackId) {
       const track = await this.prisma.musicTrack.findFirst({ where: { id: dto.trackId, isAvailable: true } });
@@ -346,6 +370,14 @@ export class MusicService {
     }
 
     return this.serializable(async tx => {
+      await this.lockRoom(tx, roomId);
+      const currentMember = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } }, select: { role: true },
+      });
+      if (!currentMember) throw new NotFoundException('Room not found');
+      if (currentMember.role !== RoomMemberRole.HOST && !['PLAY', 'PAUSE'].includes(dto.action)) {
+        throw new ForbiddenException('Only the host can skip, stop, or seek playback');
+      }
       const current = await tx.roomPlaybackState.findUnique({ where: { roomId } });
       if ((current?.version ?? 0) !== dto.expectedVersion) {
         throw new ConflictException('Playback state changed. Sync the latest state before retrying.');
@@ -370,7 +402,7 @@ export class MusicService {
           });
           queue.sort((a, b) =>
             b.votes.reduce((sum, vote) => sum + vote.value, 0) -
-            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+            a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position || a.trackId.localeCompare(b.trackId),
           );
           if (!queue[0]) throw new BadRequestException('Queue is empty');
           trackId = queue[0].trackId;
@@ -403,7 +435,7 @@ export class MusicService {
         });
         items.sort((a, b) =>
           b.votes.reduce((sum, vote) => sum + vote.value, 0) -
-          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position,
+          a.votes.reduce((sum, vote) => sum + vote.value, 0) || a.position - b.position || a.trackId.localeCompare(b.trackId),
         );
         const index = items.findIndex(item => item.trackId === trackId);
         const next = items[index + 1];

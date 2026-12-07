@@ -8,7 +8,7 @@ Reusable stateful React hooks. Own lifecycle cleanup and expose typed interfaces
 
 ## Files
 
-- `use-room-music-socket.ts` — Implementation/configuration; read with its owning feature.
+- `use-room-music-socket.ts` — Authenticated Socket.IO lifecycle, room snapshots and missed-chat recovery after reconnect.
 
 ## Safe change workflow
 

@@ -37,6 +37,8 @@ describe('MusicService playback authorization', () => {
   it('allows any room member to pause and resume shared playback', async () => {
     const now = new Date();
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       roomPlaybackState: {
         findUnique: jest.fn()
           .mockResolvedValueOnce({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 12_000, anchorAt: now, playbackRate: 1, version: 2 })
@@ -56,7 +58,14 @@ describe('MusicService playback authorization', () => {
   });
 
   it('keeps skip, stop, and seek restricted to the host', async () => {
-    const prisma = { roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) } };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
     const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'NEXT', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
     await expect(service.commandPlayback('room-id', 'member-id', { action: 'STOP', expectedVersion: 0 })).rejects.toThrow(ForbiddenException);
@@ -67,7 +76,7 @@ describe('MusicService playback authorization', () => {
 
 describe('MusicService external provider queue access', () => {
   it('allows embeddable YouTube tracks in a room queue', async () => {
-    const tx = { roomQueueItem: {
+    const tx = { $queryRaw: jest.fn().mockResolvedValue([]), roomMember: { findUnique: jest.fn().mockResolvedValue({ id: 'member-id', role: 'HOST' }) }, roomQueueItem: {
       aggregate: jest.fn().mockResolvedValue({ _max: { position: null }, _count: { _all: 0 } }),
       create: jest.fn().mockResolvedValue({ id: 'queue-item' }),
     } };
@@ -91,6 +100,8 @@ describe('MusicService playback concurrency', () => {
   it('reads and writes playback state inside a serializable transaction', async () => {
     const snapshot = { roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', version: 1 };
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn().mockResolvedValue(snapshot),
@@ -122,6 +133,8 @@ describe('MusicService playback concurrency', () => {
 describe('MusicService playback version guard', () => {
   it('rejects a command based on a stale playback version without writing', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({ roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0, anchorAt: new Date(), playbackRate: 1, version: 4 }),
         upsert: jest.fn(),
@@ -144,6 +157,8 @@ describe('MusicService playback version guard', () => {
 describe('MusicService playback transitions', () => {
   it('rejects pausing when no track is actively playing', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: null, status: 'STOPPED', positionMs: 0,
@@ -166,6 +181,8 @@ describe('MusicService playback transitions', () => {
 
   it('rejects seeking beyond the selected track duration', async () => {
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn().mockResolvedValue({
           roomId: 'room-id', trackId: 'track-a', status: 'PLAYING', positionMs: 0,
@@ -194,6 +211,8 @@ describe('MusicService concurrent playback commands', () => {
     const state: { current: Record<string, unknown> | null } = { current: null };
     let tail = Promise.resolve();
     const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'HOST' }) },
       roomPlaybackState: {
         findUnique: jest.fn(async () => state.current ? { ...state.current } : null),
         upsert: jest.fn(async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
@@ -230,5 +249,132 @@ describe('MusicService concurrent playback commands', () => {
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
     expect(state.current?.version).toBe(1);
     expect(tx.roomPlaybackState.upsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('MusicService queue removal consistency', () => {
+  it('rechecks ownership in the locked transaction and compacts positions', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomQueueItem: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'remove-me', roomId: 'room-id', addedById: 'member-id' }),
+        delete: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([{ id: 'remaining-a' }, { id: 'remaining-b' }]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.removeQueueItem('room-id', 'remove-me', 'member-id')).resolves.toEqual({ success: true });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.roomQueueItem.delete).toHaveBeenCalledWith({ where: { id: 'remove-me' } });
+    expect(tx.roomQueueItem.update).toHaveBeenCalledTimes(4);
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+  });
+
+  it('does not delete another member\'s queue item', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      roomQueueItem: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'item', roomId: 'room-id', addedById: 'other-user' }),
+        delete: jest.fn(),
+      },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+    };
+    const prisma = {
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      $transaction: jest.fn((work: (client: unknown) => unknown) => work(tx)),
+    };
+    const service = new MusicService(prisma as never, {} as never, {} as never, {} as never);
+
+    await expect(service.removeQueueItem('room-id', 'item', 'member-id')).rejects.toThrow(ForbiddenException);
+    expect(tx.roomQueueItem.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('MusicService upload byte validation', () => {
+  const metadata = { title: 'Test upload', licenseConfirmed: true };
+  const serviceWith = (storage = { save: jest.fn(), remove: jest.fn() }) =>
+    new MusicService({} as never, storage as never, {} as never, {} as never);
+
+  it('rejects a claimed file size that differs from the actual buffer length', async () => {
+    const service = serviceWith();
+    await expect(service.createUpload('user-id', {
+      buffer: Buffer.from('ID3audio'), size: 999,
+    }, metadata)).rejects.toThrow('Audio file size does not match its content');
+  });
+
+  it('rejects oversized content based on actual bytes before storage', async () => {
+    const storage = { save: jest.fn(), remove: jest.fn() };
+    const service = serviceWith(storage);
+    const buffer = Buffer.alloc(25 * 1024 * 1024 + 1);
+    buffer.write('ID3');
+    await expect(service.createUpload('user-id', {
+      buffer, size: buffer.length,
+    }, metadata)).rejects.toThrow('Audio file exceeds the 25 MB limit');
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('MusicService uploaded audio access control', () => {
+  const upload = {
+    id: 'track-id', provider: 'UPLOAD', uploadedById: 'owner-id',
+    isAvailable: true, storageKey: 'private-audio.mp3',
+    mimeType: 'audio/mpeg', fileSizeBytes: 128,
+  };
+  const makeService = (overrides: Record<string, unknown> = {}) => {
+    const storage = { open: jest.fn().mockReturnValue({ pipe: jest.fn(), on: jest.fn() }) };
+    const prisma = {
+      musicTrack: { findUnique: jest.fn().mockResolvedValue(upload) },
+      roomMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
+      roomQueueItem: { findFirst: jest.fn().mockResolvedValue({ id: 'queue-item' }) },
+      roomPlaybackState: { findFirst: jest.fn().mockResolvedValue(null) },
+      ...overrides,
+    };
+    return { service: new MusicService(prisma as never, storage as never, {} as never, {} as never), storage, prisma };
+  };
+
+  it('allows the upload owner to stream their own file', async () => {
+    const { service, storage } = makeService();
+    const result = await service.streamTrack('track-id', 'owner-id');
+    expect(storage.open).toHaveBeenCalledWith('private-audio.mp3');
+    expect(result.mimeType).toBe('audio/mpeg');
+  });
+
+  it('denies another user without room context', async () => {
+    const { service, storage } = makeService();
+    await expect(service.streamTrack('track-id', 'other-user')).rejects.toThrow('You cannot access this upload');
+    expect(storage.open).not.toHaveBeenCalled();
+  });
+
+  it('denies a room member when the upload is neither queued nor playing', async () => {
+    const { service, storage, prisma } = makeService({
+      roomQueueItem: { findFirst: jest.fn().mockResolvedValue(null) },
+      roomPlaybackState: { findFirst: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(service.streamTrack('track-id', 'other-user', 'room-id')).rejects.toThrow('This upload is not shared in this room');
+    expect(prisma.roomMember.findUnique).toHaveBeenCalled();
+    expect(storage.open).not.toHaveBeenCalled();
+  });
+
+  it('allows a room member to stream an upload shared in that room', async () => {
+    const { service, storage } = makeService();
+    await service.streamTrack('track-id', 'other-user', 'room-id');
+    expect(storage.open).toHaveBeenCalledWith('private-audio.mp3');
+  });
+
+  it('denies users who are not members of the requested room', async () => {
+    const { service, storage } = makeService({
+      roomMember: { findUnique: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(service.streamTrack('track-id', 'other-user', 'room-id')).rejects.toThrow('Room not found');
+    expect(storage.open).not.toHaveBeenCalled();
   });
 });
