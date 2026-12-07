@@ -24,7 +24,7 @@ resource "aws_secretsmanager_secret" "runtime" {
 }
 
 resource "aws_secretsmanager_secret_version" "runtime" {
-  secret_id     = aws_secretsmanager_secret.runtime.id
+  secret_id = aws_secretsmanager_secret.runtime.id
   secret_string = jsonencode({
     DATABASE_URL       = "postgresql://jam_admin:${urlencode(random_password.database.result)}@${aws_db_instance.postgres.address}:5432/jam_room?schema=public"
     REDIS_URL          = "rediss://:${random_password.redis.result}@${aws_elasticache_replication_group.redis.primary_endpoint_address}:6379"
