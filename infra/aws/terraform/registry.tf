@@ -34,5 +34,5 @@ resource "aws_ecr_lifecycle_policy" "api" {
 
 resource "aws_ecr_lifecycle_policy" "web" {
   repository = aws_ecr_repository.web.name
-  policy = aws_ecr_lifecycle_policy.api.policy
+  policy     = aws_ecr_lifecycle_policy.api.policy
 }
