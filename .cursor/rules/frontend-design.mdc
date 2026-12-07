@@ -1,0 +1,21 @@
+---
+description: Jam Room frontend visual design rules — avoid generic AI-generated UI
+globs: apps/web/**/*.{ts,tsx,js,jsx,css}
+alwaysApply: true
+---
+
+# Jam Room frontend design rules
+
+Read /docs/FRONTEND_DESIGN_PRINCIPLES.md before designing or modifying UI. Also follow root /AGENTS.md.
+
+- **Zero drop shadows:** never add box-shadow, filter: drop-shadow(), glow effects, Tailwind shadow-* classes or shadow tokens to frontend UI. Remove existing shadows when touching a component.
+- No generic AI/SaaS look: no gradient blobs, glass cards, glowing borders, decorative charts, fake stats, random illustrations, excessive pills, giant rounded cards or stacks of identical cards.
+- Make the interface feel like a considered music product: artist imagery, album/track artwork, strong editorial typography, clear listening controls, meaningful whitespace and restrained separators.
+- Use existing CSS variables and shadcn/ui components. Do not introduce a parallel design system or one-off colors.
+- Prefer flat surfaces, 1px borders, tonal background changes and typography to establish hierarchy.
+- Use gradients only where an existing, intentional product treatment already uses one; never as decoration to fill empty space.
+- Keep motion subtle and functional; respect reduced-motion preferences.
+- Use real product data. Do not fabricate tracks, artist profiles, listener counts, testimonials or activity.
+- Keep mobile layouts deliberate, not merely compressed desktop layouts.
+- Preserve behavior and accessibility. Visual changes must not weaken keyboard access, focus visibility, semantic structure or contrast.
+- Before completion, inspect mobile and desktop, search for shadow/glow utilities and run the relevant lint, typecheck and browser tests.
