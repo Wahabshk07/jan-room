@@ -29,7 +29,7 @@ jobs:
         with:
           terraform_version: 1.10.5
       - name: Format
-        run: terraform fmt -check -recursive infra/aws/terraform
+        run: terraform fmt -check -diff -recursive infra/aws/terraform
       - name: Initialize without backend
         working-directory: infra/aws/terraform
         run: terraform init -backend=false -input=false
