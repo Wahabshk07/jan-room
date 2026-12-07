@@ -111,9 +111,9 @@ resource "aws_ecs_task_definition" "api" {
   task_role_arn            = aws_iam_role.task.arn
 
   container_definitions = jsonencode([{
-    name      = "api"
-    image     = var.api_image
-    essential = true
+    name         = "api"
+    image        = var.api_image
+    essential    = true
     portMappings = [{ containerPort = 4000, hostPort = 4000, protocol = "tcp" }]
     secrets = [
       for key in ["DATABASE_URL", "REDIS_URL", "JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "RESEND_API_KEY", "YOUTUBE_API_KEY", "AUDIUS_API_KEY", "SPOTIFY_CLIENT_ID", "SPOTIFY_CLIENT_SECRET"] : {
@@ -149,9 +149,9 @@ resource "aws_ecs_task_definition" "web" {
   execution_role_arn       = aws_iam_role.task_execution.arn
 
   container_definitions = jsonencode([{
-    name      = "web"
-    image     = var.web_image
-    essential = true
+    name         = "web"
+    image        = var.web_image
+    essential    = true
     portMappings = [{ containerPort = 3000, hostPort = 3000, protocol = "tcp" }]
     environment = [
       { name = "NODE_ENV", value = "production" },
