@@ -1,14 +1,96 @@
 "use client";
+
 import Link from "next/link";
-import {FormEvent,useRef,useState} from "react";
-import {useRouter} from "next/navigation";
-import {ArrowLeft,ArrowUpRight,Eye,EyeOff,Headphones,LoaderCircle} from "lucide-react";
-import {useAuth} from "./auth-provider";
-export function AuthForm({mode}:{mode:"login"|"register"}){
- const router=useRouter();const{setSession}=useAuth();const[email,setEmail]=useState("");const[password,setPassword]=useState("");const[displayName,setDisplayName]=useState("");const[error,setError]=useState("");const[submitting,setSubmitting]=useState(false);const[showPassword,setShowPassword]=useState(false);const emailRef=useRef<HTMLInputElement>(null);const nameRef=useRef<HTMLInputElement>(null);const passwordRef=useRef<HTMLInputElement>(null);const isRegister=mode==="register";
- async function handleSubmit(event:FormEvent<HTMLFormElement>){event.preventDefault();setError("");if(isRegister&&displayName.trim().length<2){setError("Enter a display name with at least 2 characters.");nameRef.current?.focus();return;}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setError("Enter a valid email address.");emailRef.current?.focus();return;}if(isRegister&&password.length<10){setError("Use a password with at least 10 characters.");passwordRef.current?.focus();return;}if(password.length===0){setError("Enter your password.");passwordRef.current?.focus();return;}setSubmitting(true);try{const response=await fetch(`/api/bff/auth/${mode}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:email.trim(),password,...(isRegister?{displayName:displayName.trim()}:{})})});const result=await response.json();if(!response.ok){setError(Array.isArray(result.message)?result.message.join(" "):result.message??"Something went wrong. Please try again.");return;}setSession(result.accessToken,result.user);const next=new URLSearchParams(window.location.search).get("next");router.replace(next?.startsWith("/")&&!next.startsWith("//")?next:"/");}catch{setError("Could not connect to Jam Room. Check that the API is running.");}finally{setSubmitting(false);}}
- return <main className="mx-auto flex min-h-screen max-w-6xl items-center px-5 py-10 sm:px-8"><div className="grid w-full overflow-hidden rounded-[25px] border border-border bg-card shadow-[0_35px_100px_rgba(0,0,0,.5)] md:grid-cols-[.88fr_1.12fr]">
- <aside className="relative hidden min-h-[650px] flex-col justify-between overflow-hidden bg-brand-charcoal p-10 md:flex"><div className="absolute -right-28 top-12 h-[440px] w-[440px] rounded-full border border-border"/><div className="absolute -right-8 top-32 h-[300px] w-[300px] rounded-full border border-border"/><div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-primary/20 blur-3xl"/><Link href="/" className="relative flex items-center gap-3 font-semibold"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Headphones size={18}/></span><span className="tracking-tight">jam<span className="text-primary">room</span></span></Link><div className="relative max-w-sm"><p className="jr-eyebrow !text-success">GOOD MUSIC TRAVELS</p><h1 className="jr-display mt-5 text-6xl leading-[.94] tracking-tight">Find your<br/>people.<br/><em className="text-primary">Find your</em><br/><em className="text-primary">sound.</em></h1><p className="mt-6 max-w-xs text-[13px] leading-6 text-white/60">A little corner of the internet for the songs that mean something.</p></div><p className="relative text-[10px] tracking-[.12em] text-white/40">YOUR MUSIC · YOUR PEOPLE · IN SYNC</p></aside>
- <section className="flex min-h-[650px] flex-col justify-center px-6 py-12 sm:px-12 lg:px-16"><Link href="/" className="mb-12 inline-flex w-fit items-center gap-2 text-[11px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14}/> Back to home</Link><div className="mb-8 md:hidden"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Headphones size={19}/></span></div><p className="jr-eyebrow">{isRegister?"YOUR NEXT LISTENING SESSION STARTS HERE":"GOOD TO HAVE YOU BACK"}</p><h2 className="jr-display mt-3 text-4xl sm:text-5xl">{isRegister?"Make yourself at home.":"Welcome back."}</h2><p className="mt-3 text-[12px] text-muted-foreground">{isRegister?"Create an account and bring your people together.":"Your people and your rooms are just around the corner."}</p>
- <form noValidate onSubmit={handleSubmit} className="mt-9 space-y-5">{isRegister&&<label className="block"><span className="jr-field-label">Display name</span><input ref={nameRef} required minLength={2} maxLength={60} autoComplete="nickname" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="How should we call you?" className="jr-input"/></label>}<label className="block"><span className="jr-field-label">Email address</span><input ref={emailRef} required type="email" maxLength={254} autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" className="jr-input"/></label><div>{!isRegister&&<div className="mb-2 text-right"><Link href="/forgot-password" className="text-[11px] font-semibold text-primary hover:text-foreground">Forgot password?</Link></div>}<label htmlFor="auth-password" className="jr-field-label">Password</label><span className="relative mt-2 block"><input id="auth-password" ref={passwordRef} required type={showPassword?"text":"password"} minLength={isRegister?10:1} maxLength={128} autoComplete={isRegister?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={isRegister?"At least 10 characters":"Your password"} className="jr-input pr-12"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)} className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">{showPassword?<EyeOff size={15}/>:<Eye size={15}/>}</button></span></div>{error&&<p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-[12px] leading-5 text-destructive">{error}</p>}<button disabled={submitting} className="jr-button-primary w-full">{submitting?<LoaderCircle className="animate-spin" size={16}/>:null}{isRegister?"Create account":"Log in"}{!submitting&&<ArrowUpRight size={15}/>}</button></form><p className="mt-7 text-center text-[12px] text-muted-foreground">{isRegister?"Already have an account?":"New to Jam Room?"} <Link className="font-semibold text-primary hover:text-foreground" href={isRegister?"/login":"/register"}>{isRegister?"Log in":"Create an account"}</Link></p></section></div></main>;
+import { FormEvent, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { useAuth } from "./auth-provider";
+import { AuthLayout } from "./auth-layout";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+
+export function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const router = useRouter();
+  const { setSession } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const isRegister = mode === "register";
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (isRegister && displayName.trim().length < 2) {
+      setError("Enter a display name with at least 2 characters.");
+      nameRef.current?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      emailRef.current?.focus();
+      return;
+    }
+    if (isRegister && password.length < 10) {
+      setError("Use a password with at least 10 characters.");
+      passwordRef.current?.focus();
+      return;
+    }
+    if (!password) {
+      setError("Enter your password.");
+      passwordRef.current?.focus();
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(`/api/bff/auth/${mode}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password, ...(isRegister ? { displayName: displayName.trim() } : {}) }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(Array.isArray(result.message) ? result.message.join(" ") : result.message ?? "Something went wrong. Please try again.");
+        return;
+      }
+      setSession(result.accessToken, result.user);
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
+    } catch {
+      setError("Could not connect to Jam Room. Check that the API is running.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthLayout
+      eyebrow={isRegister ? "Create your account" : "Welcome back"}
+      title={isRegister ? "Make yourself at home." : "Pick up where you left off."}
+      description={isRegister ? "Create an account and bring your people together." : "Sign in to get back to your rooms and the music you share."}
+      footer={<>{isRegister ? "Already have an account?" : "New to Jam Room?"}{" "}<Link className="font-semibold text-primary underline-offset-4 hover:underline" href={isRegister ? "/login" : "/register"}>{isRegister ? "Log in" : "Create an account"}</Link></>}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        {isRegister && <div className="space-y-2"><Label htmlFor="display-name">Display name</Label><Input id="display-name" ref={nameRef} required minLength={2} maxLength={60} autoComplete="nickname" value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="How should we call you?" /></div>}
+        <div className="space-y-2"><Label htmlFor="email">Email address</Label><Input id="email" ref={emailRef} required type="email" maxLength={254} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" /></div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-3"><Label htmlFor="password">Password</Label>{!isRegister && <Link href="/forgot-password" className="text-xs font-medium text-primary underline-offset-4 hover:underline">Forgot password?</Link>}</div>
+          <div className="relative">
+            <Input id="password" ref={passwordRef} required type={showPassword ? "text" : "password"} minLength={isRegister ? 10 : 1} maxLength={128} autoComplete={isRegister ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} placeholder={isRegister ? "At least 10 characters" : "Your password"} className="pr-12" />
+            <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)} className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+          </div>
+        </div>
+        {error && <p role="alert" className="border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">{error}</p>}
+        <Button type="submit" disabled={submitting} className="h-11 w-full rounded-md font-semibold">{submitting ? <LoaderCircle size={16} className="animate-spin" /> : <>{isRegister ? "Create account" : "Log in"} <ArrowRight size={16} /></>}</Button>
+      </form>
+    </AuthLayout>
+  );
 }
