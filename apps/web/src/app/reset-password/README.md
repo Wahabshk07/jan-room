@@ -4,19 +4,21 @@
 
 ## Purpose
 
-Password reset page; submit URL token and new password through BFF.
+Password reset page. Read the reset token from the URL and submit the token plus new password through the BFF.
 
 ## Files
 
-- `page.tsx` — Next.js page.
+- `page.tsx` — Token-aware password form with validation and loading/error states.
+
+## Design
+
+Shares AuthLayout and shadcn-style Button, Input and Label primitives with the other authentication routes. Keep the page shadow-free.
 
 ## Safe change workflow
 
-1. Read this guide and its parent guide.
-2. Keep responsibilities in their owning folder; avoid duplicating domain rules.
-3. Validate untrusted input and authorize on the server where applicable.
-4. Add/update tests for changed behavior.
-5. Update this guide and related diagrams when behavior or ownership changes.
+1. Preserve the reset token and `/api/bff/auth/reset-password` contract.
+2. Keep password confirmation validation and expired/missing-token feedback.
+3. Run web lint, typecheck and relevant password-recovery tests.
 
 ## Navigation
 

@@ -2,14 +2,16 @@ name: Terraform validation
 
 on:
   pull_request:
-    branches: [production]
+    branches:
+      - production
     paths:
-      - "infra/aws/**"
+      - "infra/terraform/**"
       - ".github/workflows/terraform-validate.yml"
   push:
-    branches: ["infra/**"]
+    branches:
+      - "infra/**"
     paths:
-      - "infra/aws/**"
+      - "infra/terraform/**"
       - ".github/workflows/terraform-validate.yml"
 
 permissions:
@@ -21,18 +23,21 @@ concurrency:
 
 jobs:
   validate:
+    name: Format and validate AWS infrastructure
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform/production
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.10.5
-      - name: Format
-        run: terraform fmt -check -diff -recursive infra/aws/terraform
-      - name: Initialize without backend
-        working-directory: infra/aws/terraform
+      - name: Check formatting
+        run: terraform fmt -check -diff -recursive infra/terraform
+        working-directory: .
+      - name: Initialize without remote backend
         run: terraform init -backend=false -input=false
-      - name: Validate
-        working-directory: infra/aws/terraform
+      - name: Validate configuration
         run: terraform validate -no-color

@@ -1,9 +1,14 @@
 # Infrastructure
 
-Jam Room infrastructure is managed with Terraform. The AWS environment is isolated from current Railway and Vercel production.
+Infrastructure definitions are managed as code and must remain isolated from application runtime changes.
 
-- [AWS migration](aws/README.md)
-- Terraform stack: `infra/aws/terraform`
-- AWS region: `ap-south-1`
+## Areas
 
-Do not apply infrastructure or change production DNS until the migration checklist is complete and explicitly approved.
+- [Terraform](terraform/README.md) — AWS infrastructure for an independently validated Jam Room deployment.
+
+## Change workflow
+
+1. Work on a feature branch and open a pull request to `production`.
+2. Run formatting and validation in CI.
+3. Review the Terraform plan and estimated AWS costs before any apply.
+4. Never apply infrastructure changes to production without explicit approval.

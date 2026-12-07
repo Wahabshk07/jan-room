@@ -4,19 +4,21 @@
 
 ## Purpose
 
-Login page route; session creation is handled through BFF.
+Login route. The shared authentication form owns validation and submits credentials through the Next.js BFF. Session setup remains in the existing auth provider.
 
 ## Files
 
-- `page.tsx` — Next.js page.
+- `page.tsx` — Renders `AuthForm` in login mode.
+
+## Design
+
+Uses the shared `AuthLayout` and shadcn-style Button, Input and Label primitives. Follow [frontend design principles](../../../../../../docs/FRONTEND_DESIGN_PRINCIPLES.md); do not add shadows or glow effects.
 
 ## Safe change workflow
 
-1. Read this guide and its parent guide.
-2. Keep responsibilities in their owning folder; avoid duplicating domain rules.
-3. Validate untrusted input and authorize on the server where applicable.
-4. Add/update tests for changed behavior.
-5. Update this guide and related diagrams when behavior or ownership changes.
+1. Preserve the BFF endpoint, session setup and safe `next` redirect behavior.
+2. Keep labels, autocomplete attributes, focus states and keyboard behavior accessible.
+3. Run web lint, typecheck and relevant authentication Playwright tests.
 
 ## Navigation
 
