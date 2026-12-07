@@ -2,7 +2,7 @@ import {
   ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
-import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
@@ -12,6 +12,7 @@ import { MusicService } from './music.service';
 import { PlaybackCommandDto } from './dto/playback-command.dto';
 import { SocialService } from '../social/social.service';
 import { getAllowedOrigins } from '../config/allowed-origins';
+import { MetricsService } from '../observability/metrics.service';
 
 const SESSION_REVOCATION_SWEEP_INTERVAL_MS = 10_000;
 
@@ -25,7 +26,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
   @WebSocketServer() server!: Server;
   private revocationSweep?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService) {}
+  constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService, @Inject(MetricsService) private readonly metrics: Pick<MetricsService, 'recordSocket'> = { recordSocket: () => undefined },
+  ) {}
 
   onModuleInit() {
     this.revocationSweep = setInterval(() => {
@@ -119,6 +121,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
 
   @SubscribeMessage('room:join')
   async joinRoom(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
+    this.metrics.recordSocket('room:join');
     if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
@@ -163,6 +166,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
     @ConnectedSocket() client: AuthenticatedSocket,
     @MessageBody() body: { roomId?: string; command?: PlaybackCommandDto },
   ) {
+    this.metrics.recordSocket('playback:command');
     if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;
@@ -194,6 +198,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
 
   @SubscribeMessage('chat:send')
   async sendChat(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string; content?: string }) {
+    this.metrics.recordSocket('chat:send');
     if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const roomId = body?.roomId;
@@ -211,6 +216,7 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
 
   @SubscribeMessage('queue:changed')
   async queueChanged(@ConnectedSocket() client: AuthenticatedSocket, @MessageBody() body: { roomId?: string }) {
+    this.metrics.recordSocket('queue:changed');
     if (!await this.isSocketActive(client)) return { success: false, error: 'AUTH_EXPIRED' };
     const userId = client.data.userId;
     const requestedRoomId = body?.roomId;

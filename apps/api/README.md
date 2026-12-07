@@ -33,3 +33,7 @@ NestJS backend exposing REST /api/v1 and Socket.IO. Composes features, validates
 ## Navigation
 
 - [Parent folder guide](../README.md)
+
+## Observability
+
+The API exposes Prometheus text metrics at `GET /metrics` (outside the `/api/v1` prefix). Production requires `METRICS_TOKEN`; scrape with `Authorization: Bearer <token>` and keep the endpoint private to the monitoring network. Metrics include HTTP request counts/latency by route template and status, Socket.IO event counts, process uptime and memory. They are process-local; scrape each API replica separately until a centralized metrics backend aggregates them. See [observability](src/observability/README.md).
