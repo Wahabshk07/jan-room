@@ -128,7 +128,7 @@ resource "aws_iam_role_policy" "task_runtime" {
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue"]
       Resource = [aws_secretsmanager_secret.runtime.arn]
-      }, {
+    }, {
       Effect   = "Allow"
       Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
       Resource = ["${aws_s3_bucket.media.arn}/*"]
