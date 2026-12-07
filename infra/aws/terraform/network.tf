@@ -3,11 +3,11 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
-  name          = "${var.name_prefix}-${var.environment}"
-  azs           = slice(data.aws_availability_zones.available.names, 0, 2)
+  name         = "${var.name_prefix}-${var.environment}"
+  azs          = slice(data.aws_availability_zones.available.names, 0, 2)
   public_cidrs  = [for i in range(2) : cidrsubnet(var.vpc_cidr, 8, i)]
   private_cidrs = [for i in range(2) : cidrsubnet(var.vpc_cidr, 8, i + 10)]
-  web_origin    = "https://${var.web_domain}"
+  web_origin   = "https://${var.web_domain}"
 }
 
 resource "aws_vpc" "main" {
