@@ -1,104 +1,62 @@
 # Valhalla — operating brief
 
-**Version:** 1.0  
-**Last reviewed:** 2026-12-08  
-**Operating phase:** Phase 1 — foundation and baseline
+**Version:** 1.1 · **Reviewed:** 2026-12-08 · **Phase:** 1 — foundation and baseline
 
-## Purpose
+## Purpose and positioning
+Valhalla is a Pakistan-focused music discovery and artist-support brand.
 
-Valhalla is a Pakistan-focused music discovery and community brand. Its purpose is to help independent artists reach listeners, tell their stories and access relevant opportunities.
+**Discover the sound. Support the artist.**
 
-**Positioning:** Discover the sound. Support the artist.
+Help independent artists reach listeners, tell their stories and access relevant opportunities. Build trust and a sustainable business before promising financial support.
 
-## Initial operating scope
+## Operating decisions
 
-| Decision | Operating rule |
+| Area | Decision |
 |---|---|
-| Initial geography | Lahore-first; expand only after the first workflow is repeatable |
-| Public identity | Brand-only; do not require the founder's personal identity in public-facing activity |
+| Launch geography | Lahore-first; expand when the first workflow is repeatable |
+| Public identity | Brand-only; public communication uses Valhalla channels |
 | Founder capacity | Part-time |
-| Monthly planning baseline | PKR 50,000 |
-| Monthly spending range | PKR 25,000–75,000; the approved monthly cap must be selected before the month starts |
-| Operating model | Manual, lightweight tools before custom software |
-| Production | No production changes as part of this business phase |
+| Monthly planning baseline | PKR 50,000 — planning reference, not a spending commitment |
+| Permitted monthly cap | PKR 25,000–75,000, explicitly approved before each month |
+| Operating model | Manual tools first; no custom CRM build in Phase 1 |
+| Production | Existing Vercel/Railway production stays unchanged |
 
-The PKR 50,000 figure is a planning baseline, not a commitment to spend. A month may operate below this amount. Do not exceed the explicitly approved cap.
+## Ownership and contact channels
 
-## Brand-owned contact channels
+One Valhalla account operator owns artist/partner relationships, inbox triage and CRM updates. The founder or authorised budget owner approves spending and reviews cash. A campaign owner verifies permissions before recording or publishing.
 
-Use only channels actually created and controlled by Valhalla. Fill in the private channel register before outreach.
-
-| Channel | Public handle / address | Account owner | Reply SLA |
+| Brand channel | Handle / address | Owner | Reply target |
 |---|---|---|---|
-| Primary social account | To be verified | Valhalla account operator | Within 2 business days |
-| Business email | To be verified | Valhalla account operator | Within 2 business days |
-| Website contact route | To be verified | Valhalla account operator | Within 2 business days |
+| Primary social account | To be verified privately | Valhalla account operator | Within 2 business days |
+| Business email | To be verified privately | Valhalla account operator | Within 2 business days |
+| Website contact route | To be verified privately | Valhalla account operator | Within 2 business days |
 
-Do not publish a placeholder as a real contact route. Keep recovery methods and credentials in a password manager, never in this repository.
+Do not publish placeholders as contact details. Store credentials and recovery methods in a password manager, not this repository.
 
-## Responsibilities
+## Money controls
 
-| Responsibility | Accountable role |
-|---|---|
-| Artist and partner relationships | Valhalla account operator |
-| Consent and content-use checks | Campaign owner before production/publication |
-| Budget approval and cash ledger | Founder / authorised budget owner |
-| Public replies and inbox triage | Valhalla account operator |
-| Monthly scorecard | Founder / operating owner |
+- Set and approve the monthly cap before commitments; never exceed it without prior approval.
+- Use the budget tracker’s PKR 50,000 allocation as a starting plan; actual spend may be lower.
+- Record date, category, purpose, amount, receipt/reference and approval for every expense.
+- Obtain founder approval before any single expense above PKR 5,000.
+- Obtain approval for unplanned spend, category overspend or a cap increase.
+- Count only reconciled payments as cash collected; invoices, pledges and expected sponsorship are not cash.
+- Do not fund artist grants from uncollected revenue or cash needed for obligations.
 
-A role may be performed by the founder privately; public communication remains under the Valhalla brand.
+## Relationships, content and trust
 
-## Spending controls
+The private CRM is the intended source of truth. Each active record needs a type, owner, relationship/content status, consent status, last contact and dated next action. Update it within one working day of a meaningful interaction; honour opt-outs and contact preferences.
 
-1. Set the monthly cap before committing to spend. The cap must be between PKR 25,000 and PKR 75,000 unless formally revised.
-2. Use the PKR 50,000 category plan in [budget-tracker.csv](budget-tracker.csv) as a starting point, not an instruction to spend all allocations.
-3. Every expense needs a date, category, purpose, amount, receipt/reference and approval status.
-4. No single expense above PKR 5,000 is committed without explicit founder approval.
-5. Any unplanned expense, category overspend or proposed monthly-cap increase requires approval before commitment.
-6. Do not treat an invoice, pledge or expected sponsorship as cash collected.
-7. Do not fund artist grants from uncollected revenue or operating cash needed for obligations.
+Obtain documented permission for music, recordings, images, footage and likeness; confirm commercial-use rights separately. Label paid placements. Payment buys only agreed deliverables—not positive editorial coverage or guaranteed reach. Never claim unverified artists, partners, audience or results, or promise streams, followers, grants or financial support.
 
-## Relationship management
+## Weekly and monthly cadence
 
-The private CRM is the single source of truth for artists, partners, media contacts and campaign relationships. Every active record must have:
-- one accountable owner;
-- a current status;
-- last-contact date;
-- next action and due date;
-- consent status appropriate to the activity.
+Follow [weekly workflow](weekly-workflow.md): plan and triage, personalised artist outreach, one original content asset, partner development, and finance/metrics updates. Core plan: approximately 8.5 hours weekly, with an optional 2–3 hour batch session.
 
-Update the CRM within one working day after a meaningful interaction. Do not send bulk unsolicited messages. Honour opt-outs and contact preferences.
+At month-end, complete the 30-minute scorecard review: cash and cap; artist/partner pipeline; content and audience quality; artist value and consent; commercial health and time; next month's three priorities.
 
-## Content and commercial guardrails
+## Baseline and Phase 1 exit evidence
 
-- Obtain documented permission for music, recordings, images, footage and likeness before use.
-- Confirm commercial-use rights separately where relevant.
-- Label paid placements clearly.
-- Payment buys only the agreed deliverables, never a positive editorial review or guaranteed reach.
-- Never claim artist participation, partnerships, audience size or campaign results until verified.
-- Do not promise streams, followers, playlist placement, grants or financial support.
+For every metric, record source and measurement window. Use `0` only when verified; use `unknown` when not measured. Never convert targets into results.
 
-## Baseline policy
-
-Capture a dated starting point before interpreting growth. For each metric:
-- use a platform/source and measurement window;
-- enter `0` only when the source was checked and the true value is zero;
-- enter `unknown` when data is not available or has not been checked;
-- never infer missing audience, revenue, contacts or conversion figures.
-
-## Review cadence
-
-- Weekly: follow the [weekly workflow](weekly-workflow.md).
-- Monthly: complete the 30-minute scorecard review, approve the next month's cap and record the three priorities.
-- Quarterly: revisit the city focus, offer fit and budget range using observed results.
-
-## Phase 1 completion evidence
-
-Before closing GitHub issue #55, attach or link:
-- a verified list of brand-owned contact channels and their owner;
-- the private CRM workspace location (do not expose its contents publicly);
-- the approved monthly cap and private opening cash balance;
-- the first dated scorecard with sources and unknowns clearly marked;
-- the first monthly review date.
-
-The repository contains templates only; it does not fabricate these real-world confirmations.
+Keep the real contact register, opening cash, approved cap and supporting evidence in a private workspace. Before closing issue #55, verify brand-owned channels and owners, establish the private CRM, approve the cap, record the opening balance, capture a dated baseline and schedule the first monthly review. This repository provides templates; it does not claim those real-world steps have happened.
