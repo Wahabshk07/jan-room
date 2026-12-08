@@ -6,6 +6,6 @@ YYYY-MM,Active commercial partners,Partners with a live agreed activity or activ
 YYYY-MM,Artist value delivered,Documented artist outcomes such as approved feature; useful introduction; or completed deliverable,Month end,Campaign close-out and artist feedback,Content owner,unknown,unknown,Record evidence,Not measured,Monthly,,
 YYYY-MM,Content output,Original content assets published in the period,Month end,Official publishing accounts,Content owner,unknown,unknown,8-12 in first 30 days,Not measured,Monthly,,
 YYYY-MM,Content efficiency,Actual production cost and founder hours per published asset,Month end,Budget ledger and time log,Operating owner,unknown,unknown,Establish baseline,Not measured,Monthly,,
-YYYY-MM,Cash collected,Payments received and reconciled in the period; exclude proposals and unpaid invoices,Calendar month,Private cash ledger,Budget owner,unknown,unknown,0 until collected,Not measured,Monthly,,
+YYYY-MM,Cash collected,Payments received and reconciled in the period; exclude proposals and unpaid invoices,Calendar month,Private cash ledger,Budget owner,unknown,unknown,Record actual receipts; do not assume revenue,Not measured,Monthly,,
 YYYY-MM,Actual spend,All expenses committed and paid in the period,Calendar month,Budget ledger,Budget owner,unknown,unknown,Within approved cap,Not measured,Monthly,,
 YYYY-MM,Commercial health,Paid pilots completed and invoices outstanding,Calendar month,Private CRM and invoice register,Budget owner,unknown,unknown,Establish baseline,Not measured,Monthly,,
