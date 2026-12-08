@@ -12,7 +12,7 @@ Project documentation: architecture, implementation, operations and stabilizatio
 - [`implementation/`](implementation/README.md)
 - [`operations/`](operations/README.md)
 - [`stabilization/`](stabilization/README.md)
-- [`business/`](business/README.md) — founder playbook, launch sprint and outreach templates
+- [`business/`](business/README.md) — Valhalla founder playbook, operating system, launch sprint and outreach templates
 
 ## Safe change workflow
 
