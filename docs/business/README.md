@@ -1,6 +1,6 @@
-# Jam Room Business
+# Valhalla Business
 
-> Living founder playbook for building Jam Room into a sustainable music discovery and artist-support business.
+> Living founder playbook for building Valhalla into a sustainable music discovery and artist-support business.
 
 ## North star
 
@@ -24,7 +24,7 @@ These assumptions should be reviewed monthly. Revenue and pricing targets are hy
 
 ## Business pillars
 
-1. **Media:** artist discovery, interviews, original editorial and Jam Room Sessions.
+1. **Media:** artist discovery, interviews, original editorial and Valhalla Sessions.
 2. **Community:** artist profiles, listening rooms, fan communities and collaborations.
 3. **Marketplace:** campaign services, ticketing, merchandise and memberships, introduced only after demand is validated.
 4. **Artist Fund:** transparent in-kind and financial support funded from collected, available surplus.
@@ -58,6 +58,10 @@ Starting reference budget: PKR 50,000/month.
 | **Total** | **PKR 50,000** |
 
 Scale this down to PKR 25,000 by prioritising phone-based production, remote interviews and organic distribution. Scale up only when the additional spend has a clear purpose.
+
+## Phase 1 operating system
+
+See [operating system](operating-system/README.md) for the operating brief, weekly workflow, private CRM schema, budget ledger and monthly scorecard templates.
 
 ## First 30 days
 
