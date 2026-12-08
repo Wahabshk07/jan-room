@@ -1,0 +1,7 @@
+month,monthly_cap_pkr,category,planned_pkr,actual_pkr,expense_date,purpose,vendor_or_reference,receipt_reference,approval_status,cash_collected_pkr,cash_collection_date,payer_or_invoice_reference,notes
+YYYY-MM,50000,Content production,15000,,,,,,Not started,,,,Planning baseline only
+YYYY-MM,50000,Artist collaboration and travel,10000,,,,,,Not started,,,,Planning baseline only
+YYYY-MM,50000,Marketing and distribution,10000,,,,,,Not started,,,,Planning baseline only
+YYYY-MM,50000,Website and tools,5000,,,,,,Not started,,,,Planning baseline only
+YYYY-MM,50000,Events and partnership outreach,5000,,,,,,Not started,,,,Planning baseline only
+YYYY-MM,50000,Contingency,5000,,,,,,Not started,,,,Planning baseline only
