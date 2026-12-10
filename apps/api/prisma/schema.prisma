@@ -43,6 +43,7 @@ model User {
   status       UserStatus    @default(ACTIVE)
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   profile      UserProfile?
+  artistProfile ArtistProfile?
   sessions     AuthSession[]
   passwordResetTokens PasswordResetToken[]
   roomsCreated Room[]        @relation("RoomCreator")
@@ -86,6 +87,24 @@ model AuthSession {
   @@index([userId, expiresAt])
   @@index([expiresAt])
   @@map("auth_sessions")
+}
+
+
+model ArtistProfile {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  stageName    String   @map("stage_name") @db.VarChar(80)
+  city         String   @db.VarChar(80)
+  genres       String[] @default([])
+  bio          String?  @db.VarChar(500)
+  instagramUrl String?  @map("instagram_url") @db.VarChar(2048)
+  spotifyUrl   String?  @map("spotify_url") @db.VarChar(2048)
+  youtubeUrl   String?  @map("youtube_url") @db.VarChar(2048)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("artist_profiles")
 }
 
 model Room {
