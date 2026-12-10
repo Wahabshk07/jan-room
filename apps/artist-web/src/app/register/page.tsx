@@ -24,7 +24,6 @@ export default function RegisterPage() {
       const profile = await fetch("/api/bff/artists/me", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.accessToken}` }, body: JSON.stringify({ stageName: form.stageName, city: form.city, bio: form.bio || undefined, genres: form.genres, instagramUrl: form.instagramUrl || undefined, spotifyUrl: form.spotifyUrl || undefined, youtubeUrl: form.youtubeUrl || undefined }) });
       const result = await profile.json() as { message?: string };
       if (!profile.ok) throw new Error(result.message ?? "Account created, but your artist profile could not be saved. Please sign in and finish setup.");
-      sessionStorage.setItem("jr_artist_access", session.accessToken);
       router.push("/studio");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Something went wrong."); }
     finally { setBusy(false); }
