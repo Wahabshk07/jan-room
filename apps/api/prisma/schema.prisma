@@ -7,6 +7,21 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  LISTENER
+  ARTIST
+  OPERATOR
+  ADMIN
+}
+
+enum ArtistApplicationStatus {
+  PENDING_REVIEW
+  INFORMATION_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
 enum UserStatus {
   ACTIVE
   DISABLED
@@ -41,6 +56,8 @@ model User {
   email        String        @unique @db.VarChar(254)
   passwordHash String        @map("password_hash") @db.VarChar(255)
   status       UserStatus    @default(ACTIVE)
+  roles        UserRole[]    @default([LISTENER])
+  artistApplication ArtistApplication?
   emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
   profile      UserProfile?
   artistProfile ArtistProfile?
@@ -105,6 +122,33 @@ model ArtistProfile {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("artist_profiles")
+}
+
+model ArtistApplication {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @unique @map("user_id") @db.Uuid
+  status ArtistApplicationStatus @default(PENDING_REVIEW)
+  submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  reviewedById String? @map("reviewed_by_id") @db.Uuid
+  operatorNote String? @map("operator_note") @db.VarChar(2000)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews ArtistReview[]
+  @@index([status, submittedAt])
+  @@map("artist_applications")
+}
+
+model ArtistReview {
+  id String @id @default(uuid()) @db.Uuid
+  applicationId String @map("application_id") @db.Uuid
+  reviewerId String @map("reviewer_id") @db.Uuid
+  action String @db.VarChar(40)
+  note String? @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  application ArtistApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  @@index([applicationId, createdAt(sort: Desc)])
+  @@index([reviewerId, createdAt(sort: Desc)])
+  @@map("artist_reviews")
 }
 
 model Room {

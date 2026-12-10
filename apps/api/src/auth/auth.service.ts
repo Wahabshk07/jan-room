@@ -1,5 +1,5 @@
 import {
-  ConflictException, Injectable, Logger, UnauthorizedException,
+  ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -67,6 +67,60 @@ export class AuthService {
       throw error;
     }
     return this.issueSession(user.id, metadata);
+  }
+
+  async registerArtistApplication(dto: { email: string; password: string; displayName: string; stageName: string; city: string; genres: string[]; bio?: string; instagramUrl?: string; spotifyUrl?: string; youtubeUrl?: string }) {
+    const email = dto.email.trim().toLowerCase();
+    const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          email, passwordHash,
+          profile: { create: { displayName: dto.displayName.trim() } },
+          artistProfile: { create: {
+            stageName: dto.stageName.trim(), city: dto.city.trim(),
+            genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
+            bio: dto.bio?.trim() || null, instagramUrl: dto.instagramUrl || null,
+            spotifyUrl: dto.spotifyUrl || null, youtubeUrl: dto.youtubeUrl || null,
+          } },
+          artistApplication: { create: { status: 'PENDING_REVIEW' } },
+        },
+        select: { id: true },
+      });
+      const application = await this.prisma.artistApplication.findUniqueOrThrow({ where: { userId: user.id }, select: { id: true } });
+      return { applicationId: application.id, status: 'PENDING_REVIEW' as const };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('An account with this email already exists');
+      throw error;
+    }
+  }
+
+  private async assertArtistPortalAccess(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { roles: true, artistApplication: { select: { status: true } } } });
+    if (!user) throw new UnauthorizedException('Account not found');
+    if (user.roles.includes('ADMIN')) return;
+    if (user.artistApplication?.status === 'PENDING_REVIEW' || user.artistApplication?.status === 'INFORMATION_REQUESTED') {
+      throw new ForbiddenException({ code: 'ARTIST_APPLICATION_PENDING', message: 'Your artist application is under review. You cannot access Artist Studio yet.' });
+    }
+    if (user.artistApplication?.status === 'SUSPENDED') throw new ForbiddenException({ code: 'ARTIST_ACCESS_SUSPENDED', message: 'Artist Studio access is currently suspended.' });
+    if (user.artistApplication?.status !== 'APPROVED' || !user.roles.includes('ARTIST')) {
+      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Jam Room account does not currently have an approved artist profile.' });
+    }
+  }
+
+  async loginArtistPortal(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
+    if (!user || user.status !== UserStatus.ACTIVE || !await argon2.verify(user.passwordHash, dto.password)) throw new UnauthorizedException('Email or password is incorrect');
+    await this.assertArtistPortalAccess(user.id);
+    return this.issueSession(user.id, metadata);
+  }
+
+  async refreshArtistPortal(refreshToken?: string, metadata?: { userAgent?: string; ipAddress?: string }) {
+    if (!refreshToken) throw new UnauthorizedException('Refresh session is missing');
+    const existing = await this.prisma.authSession.findUnique({ where: { tokenHash: this.hashToken(refreshToken) }, select: { userId: true, revokedAt: true, expiresAt: true } });
+    if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) throw new UnauthorizedException('Refresh session is invalid or expired');
+    await this.assertArtistPortalAccess(existing.userId);
+    return this.refresh(refreshToken, metadata);
   }
 
   async login(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {
