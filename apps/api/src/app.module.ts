@@ -8,6 +8,7 @@ import { RoomsModule } from './rooms/rooms.module';
 import { MusicModule } from './music/music.module';
 import { SocialModule } from './social/social.module';
 import { MetricsModule } from './observability/metrics.module';
+import { ArtistsModule } from './artists/artists.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { MetricsModule } from './observability/metrics.module';
     MusicModule,
     SocialModule,
     MetricsModule,
+    ArtistsModule,
   ],
 })
 export class AppModule {}
