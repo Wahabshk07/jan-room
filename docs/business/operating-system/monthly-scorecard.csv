@@ -1,0 +1,11 @@
+month,metric,definition,measurement_window,source,owner,baseline_value,current_value,target_value,status,review_cadence,review_date,notes
+YYYY-MM,Audience quality,Meaningful engagement rate and repeat listener signals; use the same platform definition each month,Calendar month,Official platform analytics,Content owner,unknown,unknown,Establish baseline,Not measured,Monthly,,Use platform-native metric definitions; do not equate views with engaged listeners
+YYYY-MM,Qualified artist network,Unique artists with relevant fit and a recorded next action,Month end,Private CRM,Valhalla account operator,unknown,unknown,20,Not measured,Monthly,,
+YYYY-MM,Artists featured,Artists whose approved feature was published in the period,Month end,Published content register,Content owner,unknown,unknown,10,Not measured,Monthly,,
+YYYY-MM,Active commercial partners,Partners with a live agreed activity or active proposal,Month end,Private CRM,Valhalla account operator,unknown,unknown,1,Not measured,Monthly,,
+YYYY-MM,Artist value delivered,Documented artist outcomes such as approved feature; useful introduction; or completed deliverable,Month end,Campaign close-out and artist feedback,Content owner,unknown,unknown,Record evidence,Not measured,Monthly,,
+YYYY-MM,Content output,Original content assets published in the period,Month end,Official publishing accounts,Content owner,unknown,unknown,8-12 in first 30 days,Not measured,Monthly,,
+YYYY-MM,Content efficiency,Actual production cost and founder hours per published asset,Month end,Budget ledger and time log,Operating owner,unknown,unknown,Establish baseline,Not measured,Monthly,,
+YYYY-MM,Cash collected,Payments received and reconciled in the period; exclude proposals and unpaid invoices,Calendar month,Private cash ledger,Budget owner,unknown,unknown,Record actual receipts; do not assume revenue,Not measured,Monthly,,
+YYYY-MM,Actual spend,All expenses committed and paid in the period,Calendar month,Budget ledger,Budget owner,unknown,unknown,Within approved cap,Not measured,Monthly,,
+YYYY-MM,Commercial health,Paid pilots completed and invoices outstanding,Calendar month,Private CRM and invoice register,Budget owner,unknown,unknown,Establish baseline,Not measured,Monthly,,
