@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ArtistApplicationStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
@@ -25,6 +25,7 @@ export class ArtistsService {
   async reviewApplication(applicationId: string, reviewerId: string, dto: ReviewArtistApplicationDto) {
     const application = await this.prisma.artistApplication.findUnique({ where: { id: applicationId }, select: { id: true, userId: true, status: true } });
     if (!application) throw new NotFoundException('Artist application not found');
+    if (application.userId === reviewerId) throw new ForbiddenException('You cannot review your own artist application');
     if (application.status === 'REJECTED') throw new BadRequestException('Rejected applications cannot be changed');
     const nextStatus: ArtistApplicationStatus = {
       APPROVE: 'APPROVED', REJECT: 'REJECTED', REQUEST_INFORMATION: 'INFORMATION_REQUESTED',

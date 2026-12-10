@@ -4,7 +4,7 @@ const API_URL = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, 
 
 async function proxy(request: NextRequest, method: "GET" | "PUT") {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
+  if ((origin && origin !== request.nextUrl.origin) || request.headers.get("sec-fetch-site") === "cross-site") return NextResponse.json({ message: "Invalid request origin" }, { status: 403 });
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return NextResponse.json({ message: "Authentication required" }, { status: 401 });
   try {
