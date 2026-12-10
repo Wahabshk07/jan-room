@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Ip, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from '../auth/auth.service';
 import { LoginDto } from '../auth/dto/login.dto';
@@ -18,7 +18,7 @@ export class ArtistsController {
   constructor(private readonly artists: ArtistsService, private readonly auth: AuthService) {}
 
   private assertTrustedOrigin(request: Request) {
-    if (!isAllowedOrigin(request.headers.origin)) throw new Error('Request origin is not allowed');
+    if (!isAllowedOrigin(request.headers.origin)) throw new BadRequestException('Request origin is not allowed');
   }
   private metadata(userAgent?: string, ipAddress?: string) { return { userAgent, ipAddress }; }
   private setRefreshCookie(response: Response, token: string, expiresAt: Date) {

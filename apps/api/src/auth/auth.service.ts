@@ -72,8 +72,25 @@ export class AuthService {
   async registerArtistApplication(dto: { email: string; password: string; displayName: string; stageName: string; city: string; genres: string[]; bio?: string; instagramUrl?: string; spotifyUrl?: string; youtubeUrl?: string }) {
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
-    try {
-      const user = await this.prisma.user.create({
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findUnique({ where: { email }, select: { id: true, passwordHash: true, status: true, artistApplication: { select: { id: true } }, artistProfile: { select: { id: true } } } });
+      let userId: string;
+      if (existing) {
+        if (existing.status !== UserStatus.ACTIVE || !await argon2.verify(existing.passwordHash, dto.password)) {
+          throw new UnauthorizedException('Email or password is incorrect');
+        }
+        if (existing.artistApplication || existing.artistProfile) throw new ConflictException('An artist application or profile already exists for this account. Sign in to check its status.');
+        userId = existing.id;
+        await tx.artistProfile.create({ data: {
+          userId, stageName: dto.stageName.trim(), city: dto.city.trim(),
+          genres: [...new Set(dto.genres.map((genre) => genre.trim()).filter(Boolean))],
+          bio: dto.bio?.trim() || null, instagramUrl: dto.instagramUrl || null,
+          spotifyUrl: dto.spotifyUrl || null, youtubeUrl: dto.youtubeUrl || null,
+        } });
+        const application = await tx.artistApplication.create({ data: { userId, status: 'PENDING_REVIEW' }, select: { id: true } });
+        return { applicationId: application.id, status: 'PENDING_REVIEW' as const, existingAccount: true };
+      }
+      const user = await tx.user.create({
         data: {
           email, passwordHash,
           profile: { create: { displayName: dto.displayName.trim() } },
@@ -87,18 +104,15 @@ export class AuthService {
         },
         select: { id: true },
       });
-      const application = await this.prisma.artistApplication.findUniqueOrThrow({ where: { userId: user.id }, select: { id: true } });
-      return { applicationId: application.id, status: 'PENDING_REVIEW' as const };
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('An account with this email already exists');
-      throw error;
-    }
+      const application = await tx.artistApplication.findUniqueOrThrow({ where: { userId: user.id }, select: { id: true } });
+      return { applicationId: application.id, status: 'PENDING_REVIEW' as const, existingAccount: false };
+    });
   }
 
   private async assertArtistPortalAccess(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { roles: true, artistApplication: { select: { status: true } } } });
     if (!user) throw new UnauthorizedException('Account not found');
-    if (user.roles.includes('ADMIN')) return;
+    if (user.roles.includes('ADMIN') || user.roles.includes('OPERATOR')) return;
     if (user.artistApplication?.status === 'PENDING_REVIEW' || user.artistApplication?.status === 'INFORMATION_REQUESTED') {
       throw new ForbiddenException({ code: 'ARTIST_APPLICATION_PENDING', message: 'Your artist application is under review. You cannot access Artist Studio yet.' });
     }
@@ -112,7 +126,8 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() } });
     if (!user || user.status !== UserStatus.ACTIVE || !await argon2.verify(user.passwordHash, dto.password)) throw new UnauthorizedException('Email or password is incorrect');
     await this.assertArtistPortalAccess(user.id);
-    return this.issueSession(user.id, metadata);
+    const session = await this.issueSession(user.id, metadata);
+    return { ...session, portalRole: user.roles.includes('ADMIN') ? 'ADMIN' : user.roles.includes('OPERATOR') ? 'OPERATOR' : 'ARTIST' };
   }
 
   async refreshArtistPortal(refreshToken?: string, metadata?: { userAgent?: string; ipAddress?: string }) {

@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     const cookieHeader = upstream.headers.get("set-cookie");
     const token = cookieHeader?.match(/jam_room_refresh=([^;]+)/)?.[1];
     if (upstream.ok && token) response.cookies.set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/bff/auth", maxAge: 60 * 60 * 24 * 30 });
-    if (action === "logout" || (action === "refresh" && upstream.status === 401)) response.cookies.set(COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/bff/auth", maxAge: 0 });
+    if (action === "logout" || (action === "refresh" && !upstream.ok)) response.cookies.set(COOKIE, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/bff/auth", maxAge: 0 });
     return response;
   } catch {
     return NextResponse.json({ message: "Authentication service is temporarily unavailable" }, { status: 503 });
