@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: "Jam Room"
+name: "Orpheo"
 description: "A synchronized listening space with the tactile character of a late-night independent radio booth."
 colors:
   background: "#090B0D"
@@ -34,7 +34,7 @@ components:
   input: {}
   navigation: {}
 ---
-# Jam Room Design System
+# Orpheo Design System
 
 ## Overview
 ### Creative North Star

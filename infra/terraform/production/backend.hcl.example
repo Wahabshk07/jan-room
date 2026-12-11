@@ -1,4 +1,4 @@
 bucket       = "REPLACE_WITH_PRIVATE_TERRAFORM_STATE_BUCKET"
-key          = "jam-room/aws-validation/terraform.tfstate"
+key          = "orpheo/aws-validation/terraform.tfstate"
 region       = "ap-south-1"
 encrypt      = true

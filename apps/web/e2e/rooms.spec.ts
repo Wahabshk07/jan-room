@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 
 const email = () => `rooms-${crypto.randomUUID()}@example.com`;
-const password = "JamRoom-browser-test-2026";
+const password = "Orpheo-browser-test-2026";
 
 async function register(page: Page) {
   await page.goto("/register");

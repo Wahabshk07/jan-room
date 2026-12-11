@@ -1,4 +1,4 @@
-# Jam Room Bug Register
+# Orpheo Bug Register
 
 Status meanings: **Confirmed in source** = directly visible implementation risk; **Needs reproduction** = impact/conditions not yet proven at runtime; **Fixed, unverified** = code changed but tests not yet run.
 

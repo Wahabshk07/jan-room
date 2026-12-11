@@ -14,11 +14,11 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 -mx-5 h-16 border-b border-border bg-background/90 px-5 backdrop-blur-xl sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12">
       <div className="mx-auto flex h-full max-w-[1400px] items-center justify-between gap-3">
-        <Link href="/" aria-label="Jan Room home" className="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
-          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+        <Link href="/" aria-label="Orpheo home" className="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight">
+          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
             <Headphones size={18} strokeWidth={2.3} />
           </span>
-          <span className="text-base">jan<span className="text-primary">room</span></span>
+          <span className="text-base">Orpheo</span>
         </Link>
         <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
           <Link href="/rooms" aria-current={active ? "page" : undefined} className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">

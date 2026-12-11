@@ -1,6 +1,6 @@
 # Refactoring roadmap
 
-This roadmap tracks the incremental architecture work for Jan Room. Slices 1–4 are implemented in PRs #24–#27.
+This roadmap tracks the incremental architecture work for Orpheo. Slices 1–4 are implemented in PRs #24–#27.
 
 ## Goals
 

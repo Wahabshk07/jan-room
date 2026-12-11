@@ -3,13 +3,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: jam_admin
+      POSTGRES_USER: orpheo_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: jam_room
+      POSTGRES_DB: orpheo
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jam_admin -d jam_room"]
+      test: ["CMD-SHELL", "pg_isready -U orpheo_admin -d orpheo"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -39,7 +39,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: jam-room-api:production
+    image: orpheo-api:production
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -47,7 +47,7 @@ services:
       API_REPLICAS: 1
       WEB_URL: ${WEB_URL:?Set WEB_URL to your frontend origin}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to trusted frontend origins}
-      DATABASE_URL: postgresql://jam_admin:${POSTGRES_PASSWORD}@postgres:5432/jam_room?schema=public
+      DATABASE_URL: postgresql://orpheo_admin:${POSTGRES_PASSWORD}@postgres:5432/orpheo?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}
@@ -85,7 +85,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
-    image: jam-room-web:production
+    image: orpheo-web:production
     restart: unless-stopped
     environment:
       NODE_ENV: production

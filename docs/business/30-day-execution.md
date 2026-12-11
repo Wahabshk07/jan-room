@@ -1,4 +1,4 @@
-# Jam Room — First 30-Day Execution Sprint
+# Orpheo — First 30-Day Execution Sprint
 
 **Sprint objective:** validate the first repeatable business loop: discover an artist → create useful content → reach an audience → generate an artist or partner opportunity → collect payment for a clearly scoped service.
 
@@ -8,7 +8,7 @@
 
 By day 30, aim to have:
 
-- A clear Jam Room brand introduction and artist-facing offer.
+- A clear Orpheo brand introduction and artist-facing offer.
 - A list of 20 prospective artists and 20 prospective partners.
 - Permission and content agreements for the first artist features.
 - At least 8–12 original short-form videos published or scheduled.
@@ -23,9 +23,9 @@ These are targets, not guarantees. Do not fabricate artist participation, partne
 
 ### Tasks
 
-- [ ] Confirm Jam Room's one-sentence positioning: "Discover the sound. Support the artist."
+- [ ] Confirm Orpheo's one-sentence positioning: "Discover the sound. Support the artist."
 - [ ] Create a brand-only social profile or audit the existing profiles for consistent naming, logo, bio and contact route.
-- [ ] Prepare a one-page artist introduction explaining what Jam Room does and what an artist receives.
+- [ ] Prepare a one-page artist introduction explaining what Orpheo does and what an artist receives.
 - [ ] Define three service packages with exact deliverables and test prices.
 - [ ] Create a spreadsheet or lightweight CRM with artist, partner, contact status, next action and notes.
 - [ ] Set the month's spending cap and record the opening balance.
@@ -43,7 +43,7 @@ These are targets, not guarantees. Do not fabricate artist participation, partne
 
 ### Tasks
 
-- [ ] Identify 20 independent artists whose music and public profiles fit Jam Room.
+- [ ] Identify 20 independent artists whose music and public profiles fit Orpheo.
 - [ ] Contact 10 artists with a personal, respectful invitation.
 - [ ] Ask for permission before recording, reposting or using any music.
 - [ ] Schedule two interviews or artist features.
@@ -82,7 +82,7 @@ These are targets, not guarantees. Do not fabricate artist participation, partne
 
 - [ ] Send five tailored commercial proposals.
 - [ ] Offer one clearly scoped pilot campaign; do not promise audience outcomes.
-- [ ] Publish a Jam Room Sessions pilot only after permissions and rights are confirmed.
+- [ ] Publish a Orpheo Sessions pilot only after permissions and rights are confirmed.
 - [ ] Follow up with artists and partners who responded.
 - [ ] Review time spent and actual production cost per deliverable.
 - [ ] Record cash collected, invoices outstanding and expenses.
@@ -92,7 +92,7 @@ These are targets, not guarantees. Do not fabricate artist participation, partne
 
 - Five proposals sent.
 - One paid pilot as a stretch goal.
-- One Jam Room Sessions pilot published or ready.
+- One Orpheo Sessions pilot published or ready.
 - Month-one review completed.
 
 ## Part-time weekly schedule
@@ -162,4 +162,4 @@ Answer honestly:
 - Do not use unlicensed music or footage.
 - Do not imply a partnership exists before it is agreed.
 - Do not promise artist grants from uncollected revenue.
-- Do not change the live Jam Room product or production infrastructure as part of this sprint.
+- Do not change the live Orpheo product or production infrastructure as part of this sprint.

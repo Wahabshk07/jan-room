@@ -3,7 +3,7 @@
 ## Included
 
 - pnpm workspace and Turborepo
-- Next.js web starter with Jam Room landing and discovery UI
+- Next.js web starter with Orpheo landing and discovery UI
 - NestJS API with environment validation and liveness/readiness endpoints
 - PostgreSQL and Redis local services
 - Shared playback and socket contracts

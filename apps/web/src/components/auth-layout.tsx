@@ -16,11 +16,11 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Pr
       <div className="mx-auto grid min-h-[calc(100svh-4rem)] w-full max-w-6xl overflow-hidden border border-border bg-card lg:grid-cols-[minmax(0,0.9fr)_minmax(420px,1.1fr)]">
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-brand-charcoal p-10 text-white lg:flex xl:p-14">
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/10" />
-          <Link href="/" aria-label="Jam Room home" className="relative inline-flex w-fit items-center gap-3">
+          <Link href="/" aria-label="Orpheo home" className="relative inline-flex w-fit items-center gap-3">
             <span className="grid size-10 place-items-center rounded-md bg-primary text-primary-foreground">
               <Headphones size={19} />
             </span>
-            <span className="text-lg font-semibold tracking-tight">jam<span className="text-primary">room</span></span>
+            <span className="text-lg font-semibold tracking-tight">Orpheo</span>
           </Link>
           <div className="relative max-w-md">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Your music. Your people.</p>
@@ -36,7 +36,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Pr
 
         <section className="flex min-h-[calc(100svh-4rem)] flex-col justify-center px-5 py-10 sm:px-12 lg:px-14 xl:px-20">
           <Link href="/" className="mb-12 inline-flex w-fit items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:hidden">
-            <Headphones size={17} /> Jam Room
+            <Headphones size={17} /> Orpheo
           </Link>
           <div className="mx-auto w-full max-w-md">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>

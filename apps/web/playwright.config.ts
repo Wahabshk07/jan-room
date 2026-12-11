@@ -13,13 +13,13 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: "pnpm --filter @jam-room/api start",
+      command: "pnpm --filter @orpheo/api start",
       url: `${apiURL}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
     {
-      command: "pnpm --filter @jam-room/web exec next start --port 3000 --hostname 127.0.0.1",
+      command: "pnpm --filter @orpheo/web exec next start --port 3000 --hostname 127.0.0.1",
       url: baseURL,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,

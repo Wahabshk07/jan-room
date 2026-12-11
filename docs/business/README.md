@@ -1,6 +1,6 @@
-# Jam Room Business
+# Orpheo Business
 
-> Living founder playbook for building Jam Room into a sustainable music discovery and artist-support business.
+> Living founder playbook for building Orpheo into a sustainable music discovery and artist-support business.
 
 ## North star
 
@@ -24,7 +24,7 @@ These assumptions should be reviewed monthly. Revenue and pricing targets are hy
 
 ## Business pillars
 
-1. **Media:** artist discovery, interviews, original editorial and Jam Room Sessions.
+1. **Media:** artist discovery, interviews, original editorial and Orpheo Sessions.
 2. **Community:** artist profiles, listening rooms, fan communities and collaborations.
 3. **Marketplace:** campaign services, ticketing, merchandise and memberships, introduced only after demand is validated.
 4. **Artist Fund:** transparent in-kind and financial support funded from collected, available surplus.

@@ -3,7 +3,7 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
-  name               = "jam-room-${var.environment}"
+  name               = "orpheo-${var.environment}"
   availability_zones = slice(data.aws_availability_zones.available.names, 0, 2)
   public_subnets     = [for i in range(2) : cidrsubnet(var.vpc_cidr, 8, i)]
   private_subnets    = [for i in range(2) : cidrsubnet(var.vpc_cidr, 8, i + 10)]

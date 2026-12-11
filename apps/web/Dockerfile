@@ -9,7 +9,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL DOCKER_BUILD=1
-RUN test -n "$NEXT_PUBLIC_API_URL" && pnpm --filter @jam-room/web build
+RUN test -n "$NEXT_PUBLIC_API_URL" && pnpm --filter @orpheo/web build
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0

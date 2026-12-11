@@ -16,5 +16,5 @@ aws s3api put-public-access-block --bucket "$STATE_BUCKET" --public-access-block
 aws s3api put-bucket-versioning --bucket "$STATE_BUCKET" --versioning-configuration Status=Enabled
 aws s3api put-bucket-encryption --bucket "$STATE_BUCKET" --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
 aws s3api put-bucket-ownership-controls --bucket "$STATE_BUCKET" --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
-aws s3api put-bucket-tagging --bucket "$STATE_BUCKET" --tagging 'TagSet=[{Key=Application,Value=jam-room},{Key=Purpose,Value=terraform-state},{Key=ManagedBy,Value=bootstrap-script}]'
+aws s3api put-bucket-tagging --bucket "$STATE_BUCKET" --tagging 'TagSet=[{Key=Application,Value=orpheo},{Key=Purpose,Value=terraform-state},{Key=ManagedBy,Value=bootstrap-script}]'
 echo "State bucket ready. Configure backend.hcl with this bucket and run terraform init."

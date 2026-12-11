@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 type Theme = "light" | "dark";
 type ThemeContextValue = { theme: Theme; setTheme: (theme: Theme) => void; toggleTheme: () => void };
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-const STORAGE_KEY = "jan-room-theme";
+const STORAGE_KEY = "orpheo-theme";
 
 function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "light";

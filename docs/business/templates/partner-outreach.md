@@ -1,14 +1,14 @@
 # Commercial Partner Outreach
 
-Personalise each proposal. Do not imply that Jam Room has audience numbers, partners or case studies that have not been verified.
+Personalise each proposal. Do not imply that Orpheo has audience numbers, partners or case studies that have not been verified.
 
 ## First contact
 
-**Subject:** Content and music-community collaboration with Jam Room
+**Subject:** Content and music-community collaboration with Orpheo
 
 Hello [Name / Team],
 
-I'm reaching out from Jam Room, a music discovery and community brand focused on independent artists and emerging music in Pakistan.
+I'm reaching out from Orpheo, a music discovery and community brand focused on independent artists and emerging music in Pakistan.
 
 We are developing original artist features, interviews and live-session content, and we're exploring collaborations with organisations that support music, creative talent and local communities.
 
@@ -17,19 +17,19 @@ I think there may be a fit with [specific reason this partner is relevant]. One 
 Would you be open to a short discussion about whether this could support your current marketing or community goals?
 
 Regards,  
-Jam Room  
+Orpheo  
 Discover the sound. Support the artist.
 
 ## Follow-up
 
 Hello [Name],
 
-Following up on the possible Jam Room collaboration. If useful, I can send a short pilot outline with deliverables, timing, pricing and reporting.
+Following up on the possible Orpheo collaboration. If useful, I can send a short pilot outline with deliverables, timing, pricing and reporting.
 
 If another person handles partnerships or marketing, I'd appreciate being directed to the right contact.
 
 Regards,  
-Jam Room
+Orpheo
 
 ## Discovery questions
 

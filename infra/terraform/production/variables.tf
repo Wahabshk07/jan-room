@@ -1,5 +1,5 @@
 variable "aws_region" {
-  description = "AWS region for the isolated Jam Room environment."
+  description = "AWS region for the isolated Orpheo environment."
   type        = string
   default     = "ap-south-1"
 }
@@ -15,7 +15,7 @@ variable "vpc_cidr" {
 }
 
 variable "web_origin" {
-  description = "Exact Vercel web origin allowed to call this API, e.g. https://jam-room.vercel.app."
+  description = "Exact Vercel web origin allowed to call this API, e.g. https://orpheo.vercel.app."
   type        = string
 }
 
@@ -25,7 +25,7 @@ variable "certificate_arn" {
 }
 
 variable "api_image" {
-  description = "Full ECR image URI for the Jam Room API container."
+  description = "Full ECR image URI for the Orpheo API container."
   type        = string
 }
 

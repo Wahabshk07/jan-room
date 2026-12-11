@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const uniqueEmail = () => `jam-room-${crypto.randomUUID()}@example.com`;
-const password = "JamRoom-browser-test-2026";
+const uniqueEmail = () => `orpheo-${crypto.randomUUID()}@example.com`;
+const password = "Orpheo-browser-test-2026";
 
 test("visitor can register, keep a session after reload, sign out, and log back in", async ({ page }) => {
   const email = uniqueEmail();

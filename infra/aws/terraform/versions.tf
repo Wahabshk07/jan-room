@@ -22,7 +22,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Application = "jam-room"
+      Application = "orpheo"
       Environment = var.environment
       ManagedBy   = "terraform"
     }

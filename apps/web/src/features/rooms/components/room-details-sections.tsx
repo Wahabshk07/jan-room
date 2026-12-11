@@ -17,7 +17,7 @@ export function RoomOverview({ room, roomId, isMember, isHost, busy, inviteLink,
       <p className="jr-eyebrow mt-9">A place to listen together</p>
       <h1 className="jr-display mt-3 break-words text-5xl sm:text-6xl">{room.name}</h1>
       <p className="mt-4 max-w-2xl text-[13px] leading-6 text-muted-foreground">{room.description || "A room for good music and good company."}</p>
-      <p className="mt-5 text-[11px] text-muted-foreground">Hosted by {room.host.displayName || "Jam Room member"}</p>
+      <p className="mt-5 text-[11px] text-muted-foreground">Hosted by {room.host.displayName || "Orpheo member"}</p>
       <div className="mt-8 flex flex-wrap gap-3">
         {isMember && <Link href={"/rooms/" + roomId + "/music"} className="jr-button-secondary">Open music room</Link>}
         {isHost && <button type="button" disabled={busy} onClick={onEdit} className="jr-button-secondary">Edit room</button>}
@@ -39,7 +39,7 @@ export function RoomMembers({ members, authenticated }: { members: RoomMember[];
     <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">In this room</h2><span className="text-[10px] text-muted-foreground">{members.length} members</span></div>
     {!authenticated ? <p className="mt-4 text-xs text-muted-foreground"><Link href="/login" className="text-primary">Log in</Link> to see who’s here.</p> : (
       <div className="mt-5 grid gap-4 sm:grid-cols-2">{members.map((member) => <div key={member.userId} className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-semibold">{(member.displayName || "J").slice(0, 1).toUpperCase()}</div><span className="truncate text-xs">{member.displayName || "Jam Room member"}</span></div>
+        <div className="flex min-w-0 items-center gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-semibold">{(member.displayName || "J").slice(0, 1).toUpperCase()}</div><span className="truncate text-xs">{member.displayName || "Orpheo member"}</span></div>
         <span className="text-[9px] tracking-[.14em] text-muted-foreground">{member.role}</span>
       </div>)}</div>
     )}

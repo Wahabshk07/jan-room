@@ -1,4 +1,4 @@
-# Jam Room architecture
+# Orpheo architecture
 
 ## Product constraints
 

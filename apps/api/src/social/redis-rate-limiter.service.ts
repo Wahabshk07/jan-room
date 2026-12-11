@@ -23,7 +23,7 @@ export class RedisRateLimiter implements OnModuleDestroy {
   async consume(key: string, limit: number, windowMs: number) {
     let count: number;
     try {
-      count = Number(await this.redis.eval(INCREMENT_WITH_TTL, 1, `jam:limit:${key}`, windowMs));
+      count = Number(await this.redis.eval(INCREMENT_WITH_TTL, 1, `orpheo:limit:${key}`, windowMs));
     } catch {
       throw new ServiceUnavailableException('Rate limiting is temporarily unavailable');
     }

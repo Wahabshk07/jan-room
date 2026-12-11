@@ -10,7 +10,7 @@ variable "environment" {
 
 variable "name_prefix" {
   type    = string
-  default = "jam-room"
+  default = "orpheo"
 }
 
 variable "vpc_cidr" {

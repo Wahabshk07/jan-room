@@ -24,31 +24,31 @@ export class MetricsService {
 
   render() {
     const lines = [
-      '# HELP jam_room_http_requests_total Completed HTTP requests.',
-      '# TYPE jam_room_http_requests_total counter',
-      '# HELP jam_room_http_request_duration_ms HTTP request duration in milliseconds.',
-      '# TYPE jam_room_http_request_duration_ms histogram',
+      '# HELP orpheo_http_requests_total Completed HTTP requests.',
+      '# TYPE orpheo_http_requests_total counter',
+      '# HELP orpheo_http_request_duration_ms HTTP request duration in milliseconds.',
+      '# TYPE orpheo_http_request_duration_ms histogram',
     ];
     for (const [key, sample] of this.requests) {
       const [method, route, status] = key.split('|');
       const labels = `method="${method}",route="${route}",status="${status}"`;
-      lines.push(`jam_room_http_requests_total{${labels}} ${sample.count}`);
-      BUCKETS.forEach((limit, index) => lines.push(`jam_room_http_request_duration_ms_bucket{${labels},le="${limit}"} ${sample.buckets[index]}`));
-      lines.push(`jam_room_http_request_duration_ms_bucket{${labels},le="+Inf"} ${sample.count}`);
-      lines.push(`jam_room_http_request_duration_ms_sum{${labels}} ${sample.sum.toFixed(2)}`);
-      lines.push(`jam_room_http_request_duration_ms_count{${labels}} ${sample.count}`);
+      lines.push(`orpheo_http_requests_total{${labels}} ${sample.count}`);
+      BUCKETS.forEach((limit, index) => lines.push(`orpheo_http_request_duration_ms_bucket{${labels},le="${limit}"} ${sample.buckets[index]}`));
+      lines.push(`orpheo_http_request_duration_ms_bucket{${labels},le="+Inf"} ${sample.count}`);
+      lines.push(`orpheo_http_request_duration_ms_sum{${labels}} ${sample.sum.toFixed(2)}`);
+      lines.push(`orpheo_http_request_duration_ms_count{${labels}} ${sample.count}`);
     }
-    lines.push('# HELP jam_room_socket_events_total Socket events handled by this API process.', '# TYPE jam_room_socket_events_total counter');
-    for (const [event, count] of this.sockets) lines.push(`jam_room_socket_events_total{event="${event}"} ${count}`);
+    lines.push('# HELP orpheo_socket_events_total Socket events handled by this API process.', '# TYPE orpheo_socket_events_total counter');
+    for (const [event, count] of this.sockets) lines.push(`orpheo_socket_events_total{event="${event}"} ${count}`);
     const memory = process.memoryUsage();
     lines.push(
-      '# HELP jam_room_process_uptime_seconds API process uptime.',
-      '# TYPE jam_room_process_uptime_seconds gauge',
-      `jam_room_process_uptime_seconds ${process.uptime().toFixed(2)}`,
-      '# HELP jam_room_process_resident_memory_bytes Resident memory in bytes.',
-      '# TYPE jam_room_process_resident_memory_bytes gauge',
-      `jam_room_process_resident_memory_bytes ${memory.rss}`,
-      `jam_room_process_heap_used_bytes ${memory.heapUsed}`,
+      '# HELP orpheo_process_uptime_seconds API process uptime.',
+      '# TYPE orpheo_process_uptime_seconds gauge',
+      `orpheo_process_uptime_seconds ${process.uptime().toFixed(2)}`,
+      '# HELP orpheo_process_resident_memory_bytes Resident memory in bytes.',
+      '# TYPE orpheo_process_resident_memory_bytes gauge',
+      `orpheo_process_resident_memory_bytes ${memory.rss}`,
+      `orpheo_process_heap_used_bytes ${memory.heapUsed}`,
     );
     return `${lines.join('\n')}\n`;
   }

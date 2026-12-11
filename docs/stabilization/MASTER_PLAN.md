@@ -1,4 +1,4 @@
-# Jam Room Stabilization Plan
+# Orpheo Stabilization Plan
 
 ## Objective
 Stabilize the existing application with the smallest safe changes, preserving working behavior. Work phase-by-phase on this branch; do not merge until all release gates pass.

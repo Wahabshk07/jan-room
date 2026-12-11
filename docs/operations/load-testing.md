@@ -1,4 +1,4 @@
-# Jam Room load testing
+# Orpheo load testing
 
 ## Scope
 

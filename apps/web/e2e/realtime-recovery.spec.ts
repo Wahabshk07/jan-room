@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { resolve } from "node:path";
 import { io, type Socket } from "socket.io-client";
 
-const password = "JamRoom-recovery-test-2026";
+const password = "Orpheo-recovery-test-2026";
 const api = "http://127.0.0.1:4001";
 const email = () => `recovery-${crypto.randomUUID()}@example.com`;
 

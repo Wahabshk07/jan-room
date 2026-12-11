@@ -1,6 +1,6 @@
 ---
 name: lean-code
-description: Apply the user's strict minimal-code rule to every change in Jam Room.
+description: Apply the user's strict minimal-code rule to every change in Orpheo.
 ---
 
 # Lean Code Rule

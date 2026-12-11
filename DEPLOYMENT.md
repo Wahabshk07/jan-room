@@ -1,6 +1,6 @@
 # Production deployment
 
-Jam Room is a monorepo. The recommended production topology is:
+Orpheo is a monorepo. The recommended production topology is:
 
 - **Web:** Vercel (Next.js project)
 - **API:** Docker host with a stable public HTTPS/WSS endpoint
@@ -17,7 +17,7 @@ Create a Vercel project connected to this GitHub repository.
 - Root Directory: `apps/web`
 - Enable **Include source files outside of the Root Directory** so the root pnpm workspace and lockfile are available.
 - Install Command: `cd ../.. && pnpm install --frozen-lockfile`
-- Build Command: `cd ../.. && pnpm --filter @jam-room/web build`
+- Build Command: `cd ../.. && pnpm --filter @orpheo/web build`
 - Output Directory: leave the Next.js default.
 - Add the production environment variable:
 

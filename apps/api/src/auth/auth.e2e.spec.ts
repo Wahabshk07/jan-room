@@ -50,7 +50,7 @@ describe('Authentication HTTP flow (integration)', () => {
 
   it('registers, authenticates, rotates refresh sessions, and logs out', async () => {
     const email = `ci-${randomUUID()}@example.com`;
-    const password = 'JamRoom-test-password-2026';
+    const password = 'Orpheo-test-password-2026';
     const displayName = 'CI Listener';
 
     const registration = await request(server!)
@@ -63,7 +63,7 @@ describe('Authentication HTTP flow (integration)', () => {
     expect(registration.body.user.profile.displayName).toBe(displayName);
     const registrationCookie = firstSetCookie(registration.headers['set-cookie']);
     expect(registrationCookie).toContain('HttpOnly');
-    expect(registrationCookie).toContain('jam_room_refresh=');
+    expect(registrationCookie).toContain('orpheo_refresh=');
     expect(registration.body).not.toHaveProperty('refreshToken');
 
     await request(server)

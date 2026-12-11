@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jam-room-load-test
+  group: orpheo-load-test
   cancel-in-progress: false
 
 jobs:
@@ -73,7 +73,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jam-room-k6-summary
+          name: orpheo-k6-summary
           path: load-summary.json
           if-no-files-found: ignore
           retention-days: 14

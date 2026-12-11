@@ -10,6 +10,7 @@ Deployable workspace applications: api owns backend/realtime; web owns browser U
 
 - [`api/`](api/README.md)
 - [`web/`](web/README.md)
+- [`studio/`](studio/README.md) — Sanity Studio for marketing/blog content
 
 ## Safe change workflow
 

@@ -26,7 +26,7 @@ export class MusicCatalogCacheService implements OnModuleDestroy {
 
   private key(namespace: string, value: string): string {
     const digest = createHash('sha256').update(value).digest('hex');
-    return `jam:music:${namespace}:${digest}`;
+    return `orpheo:music:${namespace}:${digest}`;
   }
 
   async getSearchResult(query: string, limit: number): Promise<string[] | null> {
@@ -73,7 +73,7 @@ export class MusicCatalogCacheService implements OnModuleDestroy {
 
   async isCatalogSeedFresh(): Promise<boolean> {
     try {
-      return (await this.redis.exists('jam:music:catalog-seeded')) > 0;
+      return (await this.redis.exists('orpheo:music:catalog-seeded')) > 0;
     } catch {
       return false;
     }
@@ -81,7 +81,7 @@ export class MusicCatalogCacheService implements OnModuleDestroy {
 
   async markCatalogSeedFresh(ttlSeconds: number): Promise<void> {
     try {
-      await this.redis.set('jam:music:catalog-seeded', '1', 'EX', ttlSeconds);
+      await this.redis.set('orpheo:music:catalog-seeded', '1', 'EX', ttlSeconds);
     } catch {
       // The in-process fallback in MusicService prevents repeated seed attempts.
     }

@@ -8,12 +8,16 @@ Next.js App Router pages, layouts, styles and route handlers.
 
 ## Files
 
-- `globals.css` — Implementation/configuration; read with its owning feature.
-- `layout.tsx` — Implementation/configuration; read with its owning feature.
-- `page.tsx` — Next.js page.
+- `globals.css` — Design tokens and global styles.
+- `layout.tsx` — Root layout, metadata, AdSense, theme/auth providers.
+- `manifest.ts` — PWA web app manifest.
+- `robots.ts` — Crawl rules.
+- `sitemap.ts` — Dynamic sitemap (static marketing paths + Sanity pages/posts).
+- `sw.ts` — Serwist service worker source (emitted to `public/sw.js` on production webpack builds).
 
 ## Child folders
 
+- [`(marketing)/`](./) — Home, about, features, privacy, terms, blog (Sanity-backed with fallbacks).
 - [`ads.txt/`](ads.txt/README.md)
 - [`api/`](api/README.md)
 - [`forgot-password/`](forgot-password/README.md)
@@ -22,6 +26,7 @@ Next.js App Router pages, layouts, styles and route handlers.
 - [`register/`](register/README.md)
 - [`reset-password/`](reset-password/README.md)
 - [`rooms/`](rooms/README.md)
+- [`~offline/`](./) — Offline fallback shell for the PWA.
 
 ## Safe change workflow
 

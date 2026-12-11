@@ -3,7 +3,7 @@ import { MusicStorageService } from './music-storage.service';
 describe('MusicStorageService storage key validation', () => {
   const storage = () => {
     const service = new MusicStorageService({ get: jest.fn() } as never);
-    (service as unknown as { root: string }).root = '/tmp/jam-room-test';
+    (service as unknown as { root: string }).root = '/tmp/orpheo-test';
     return service;
   };
 
