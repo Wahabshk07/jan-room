@@ -14,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: jam-room-aws-deploy
+  group: orpheo-aws-deploy
   cancel-in-progress: false
 
 jobs:
@@ -34,15 +34,15 @@ jobs:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           SHA: ${{ github.sha }}
         run: |
-          docker build -f apps/api/Dockerfile -t "$REGISTRY/jam-room-aws-migration-api:$SHA" .
-          docker push "$REGISTRY/jam-room-aws-migration-api:$SHA"
+          docker build -f apps/api/Dockerfile -t "$REGISTRY/orpheo-aws-migration-api:$SHA" .
+          docker push "$REGISTRY/orpheo-aws-migration-api:$SHA"
       - name: Build and push web
         env:
           REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           SHA: ${{ github.sha }}
         run: |
-          docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL="https://${{ vars.API_DOMAIN }}" -t "$REGISTRY/jam-room-aws-migration-web:$SHA" .
-          docker push "$REGISTRY/jam-room-aws-migration-web:$SHA"
+          docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL="https://${{ vars.API_DOMAIN }}" -t "$REGISTRY/orpheo-aws-migration-web:$SHA" .
+          docker push "$REGISTRY/orpheo-aws-migration-web:$SHA"
       - name: Deployment handoff
         run: |
           echo "Images published. Update api_image/web_image and desired counts in the isolated Terraform environment after reviewing the plan."

@@ -73,7 +73,7 @@ export function MusicUploadForm({ busy, onUpload }: MusicUploadFormProps) {
             onChange={(event) => setLicenseConfirmed(event.target.checked)}
             className="mt-1 accent-orange-500"
           />
-          I own this audio or have permission to upload and share it in Jam Room.
+          I own this audio or have permission to upload and share it in Orpheo.
         </label>
         <button
           type="submit"

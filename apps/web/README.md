@@ -38,13 +38,21 @@ Do not evade the rule with disable comments, ignored paths, generated-looking fi
 - [`e2e/`](e2e/README.md)
 - [`src/`](src/README.md)
 
+## Marketing CMS, SEO, and PWA
+
+- Marketing routes live under `src/app/(marketing)` and read Sanity via `src/lib/sanity/` (with local fallbacks when project id/dataset are unset).
+- Studio: `pnpm --filter @orpheo/studio dev`
+- SEO: `src/app/sitemap.ts`, `src/app/robots.ts`, and per-page `generateMetadata` / JSON-LD.
+- PWA: `src/app/manifest.ts` plus Serwist (`src/app/sw.ts`); service worker is disabled in development and emitted to `public/sw.js` on production builds.
+- Env: `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET`, optional `SANITY_API_READ_TOKEN`.
+
 ## Safe change workflow
 
 1. Read this guide and its parent guide.
 2. Keep responsibilities in their owning folder; avoid duplicating domain rules.
 3. Validate untrusted input and authorize on the server where applicable.
 4. Add/update tests for changed behavior.
-5. Run `pnpm --filter @jam-room/web lint`, `pnpm --filter @jam-room/web typecheck`, and relevant Playwright tests.
+5. Run `pnpm --filter @orpheo/web lint`, `pnpm --filter @orpheo/web typecheck`, and relevant Playwright tests.
 6. Update this guide and related diagrams when behavior or ownership changes.
 
 ## Navigation

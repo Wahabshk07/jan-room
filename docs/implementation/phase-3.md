@@ -58,14 +58,14 @@ Run locally:
 ```bash
 pnpm install
 docker compose up -d
-pnpm --filter @jam-room/api db:migrate
-pnpm --filter @jam-room/api db:generate
-pnpm --filter @jam-room/api test
+pnpm --filter @orpheo/api db:migrate
+pnpm --filter @orpheo/api db:generate
+pnpm --filter @orpheo/api test
 pnpm lint
 pnpm typecheck
 pnpm build
-pnpm --filter @jam-room/web exec playwright install chromium
-pnpm --filter @jam-room/web test:e2e
+pnpm --filter @orpheo/web exec playwright install chromium
+pnpm --filter @orpheo/web test:e2e
 ```
 
 The API test suite includes service-level tests and database-backed HTTP integration coverage for registration, room creation, authorization, discovery, capacity, duplicate joins, private-room access, invitation limits/revocation, and deletion. Browser tests cover public discovery, authenticated room creation, and host invitation controls.

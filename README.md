@@ -1,4 +1,4 @@
-# Jan Room
+# Orpheo
 
 A collaborative listening platform where people join public or private rooms and listen to synchronized media together.
 
@@ -111,7 +111,7 @@ PostgreSQL owns durable application data. Socket.IO transports events; it is not
 cp .env.example .env
 docker compose up -d
 pnpm install
-pnpm --filter @jam-room/api db:migrate
+pnpm --filter @orpheo/api db:migrate
 pnpm dev
 ```
 
@@ -120,7 +120,7 @@ pnpm dev
 - Liveness: http://localhost:4000/api/v1/health
 - Readiness: http://localhost:4000/api/v1/health/ready
 
-Useful checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, and `pnpm --filter @jam-room/web test:e2e`.
+Useful checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, and `pnpm --filter @orpheo/web test:e2e`.
 
 ## Architecture and safety notes
 

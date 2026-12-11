@@ -6,13 +6,13 @@ describe('MetricsService', () => {
     metrics.recordHttp('GET', '/rooms/:roomId', 200, 42);
     metrics.recordHttp('GET', '/rooms/:roomId', 200, 120);
 
-    expect(metrics.render()).toContain('jam_room_http_requests_total{method="GET",route="/rooms/:roomId",status="200"} 2');
-    expect(metrics.render()).toContain('jam_room_http_request_duration_ms_bucket{method="GET",route="/rooms/:roomId",status="200",le="50"} 1');
+    expect(metrics.render()).toContain('orpheo_http_requests_total{method="GET",route="/rooms/:roomId",status="200"} 2');
+    expect(metrics.render()).toContain('orpheo_http_request_duration_ms_bucket{method="GET",route="/rooms/:roomId",status="200",le="50"} 1');
   });
 
   it('counts socket events without recording payloads or user identifiers', () => {
     const metrics = new MetricsService();
     metrics.recordSocket('playback:command');
-    expect(metrics.render()).toContain('jam_room_socket_events_total{event="playback:command"} 1');
+    expect(metrics.render()).toContain('orpheo_socket_events_total{event="playback:command"} 1');
   });
 });

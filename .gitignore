@@ -13,3 +13,7 @@ coverage
 
 # Local uploaded music assets
 .data/
+
+# Serwist generated service worker
+apps/web/public/sw*
+apps/web/public/swe-worker*

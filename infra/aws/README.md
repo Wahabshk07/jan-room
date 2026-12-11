@@ -1,4 +1,4 @@
-# Jam Room on AWS
+# Orpheo on AWS
 
 This is a clean AWS deployment foundation. It does not import, mutate, or depend on existing Railway or Vercel resources.
 

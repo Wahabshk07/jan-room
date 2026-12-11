@@ -1,4 +1,4 @@
-# Jan Room frontend design system
+# Orpheo frontend design system
 
 ## Design principles
 
@@ -26,7 +26,7 @@ Add new semantic values to both `:root` and `.dark` and expose them through `@th
 
 ## Theme behavior
 
-Light mode is the default when no preference exists. The theme provider respects the saved `jan-room-theme` preference, otherwise follows the operating-system preference. The header toggle changes the root `.dark` class and persists the selection. Theme state is shared through `useTheme`.
+Light mode is the default when no preference exists. The theme provider respects the saved `orpheo-theme` preference, otherwise follows the operating-system preference. The header toggle changes the root `.dark` class and persists the selection. Theme state is shared through `useTheme`.
 
 ## Reusable UI primitives
 

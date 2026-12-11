@@ -1,10 +1,10 @@
-# Jam Room frontend design principles
+# Orpheo frontend design principles
 
 ## Purpose
-This document is the visual source of truth for the Jam Room web application. It keeps the product distinctive, usable and artist-first as humans and AI tools contribute to the frontend.
+This document is the visual source of truth for the Orpheo web application. It keeps the product distinctive, usable and artist-first as humans and AI tools contribute to the frontend.
 
 ## Design character
-Jam Room should feel like an independent music platform with the clarity of a well-made editorial product. Put music, artists, rooms and people first.
+Orpheo should feel like an independent music platform with the clarity of a well-made editorial product. Put music, artists, rooms and people first.
 
 - **Artist-first:** artwork and artist identity are content, not decoration.
 - **Editorial:** confident type scale, deliberate alignment and clear hierarchy.

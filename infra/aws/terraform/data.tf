@@ -6,8 +6,8 @@ resource "aws_db_instance" "postgres" {
   max_allocated_storage           = 100
   storage_type                    = "gp3"
   storage_encrypted               = true
-  db_name                         = "jam_room"
-  username                        = "jam_admin"
+  db_name                         = "orpheo"
+  username                        = "orpheo_admin"
   password                        = random_password.database.result
   port                            = 5432
   db_subnet_group_name            = aws_db_subnet_group.main.name
@@ -24,7 +24,7 @@ resource "aws_db_instance" "postgres" {
 
 resource "aws_elasticache_replication_group" "redis" {
   replication_group_id       = "${local.name}-redis"
-  description                = "Jam Room Redis"
+  description                = "Orpheo Redis"
   engine                     = "redis"
   engine_version             = "7.1"
   node_type                  = var.redis_node_type

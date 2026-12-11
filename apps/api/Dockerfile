@@ -7,7 +7,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm --filter @jam-room/api build
+RUN pnpm --filter @orpheo/api build
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production

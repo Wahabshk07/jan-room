@@ -4,7 +4,7 @@ Infrastructure definitions are managed as code and must remain isolated from app
 
 ## Areas
 
-- [Terraform](terraform/README.md) — AWS infrastructure for an independently validated Jam Room deployment.
+- [Terraform](terraform/README.md) — AWS infrastructure for an independently validated Orpheo deployment.
 
 ## Change workflow
 

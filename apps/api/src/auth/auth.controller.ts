@@ -10,7 +10,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { isAllowedOrigin } from '../config/allowed-origins';
 
-const REFRESH_COOKIE = 'jam_room_refresh';
+const REFRESH_COOKIE = 'orpheo_refresh';
 
 type AuthRequest = Request & { user: { userId: string; email: string } };
 

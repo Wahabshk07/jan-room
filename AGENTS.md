@@ -1,9 +1,9 @@
-# Jam Room — AI contribution rules
+# Orpheo — AI contribution rules
 
 These instructions apply to the entire repository. Read the closest folder README and relevant architecture/design docs before changing code.
 
 ## Product and design intent
-- Jam Room is an artist-first collaborative music product, not a generic SaaS dashboard or AI-generated template.
+- Orpheo is an artist-first collaborative music product, not a generic SaaS dashboard or AI-generated template.
 - Design for real listening behavior: clear hierarchy, fast scanning, strong content, useful controls and calm states.
 - Follow [Frontend design principles](docs/FRONTEND_DESIGN_PRINCIPLES.md) for every frontend change.
 - **Do not use drop shadows.** No box-shadow, drop-shadow(), glow, or shadow utility classes in frontend UI. Use spacing, typography, background contrast and restrained borders for hierarchy.

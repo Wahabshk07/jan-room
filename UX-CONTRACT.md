@@ -1,4 +1,4 @@
-# Jam Room UX Contract
+# Orpheo UX Contract
 
 ## Product context
 - Audience: People creating and joining shared listening rooms.

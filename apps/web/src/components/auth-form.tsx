@@ -65,7 +65,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const next = new URLSearchParams(window.location.search).get("next");
       router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
     } catch {
-      setError("Could not connect to Jam Room. Check that the API is running.");
+      setError("Could not connect to Orpheo. Check that the API is running.");
     } finally {
       setSubmitting(false);
     }
@@ -76,7 +76,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       eyebrow={isRegister ? "Create your account" : "Welcome back"}
       title={isRegister ? "Make yourself at home." : "Pick up where you left off."}
       description={isRegister ? "Create an account and bring your people together." : "Sign in to get back to your rooms and the music you share."}
-      footer={<>{isRegister ? "Already have an account?" : "New to Jam Room?"}{" "}<Link className="font-semibold text-primary underline-offset-4 hover:underline" href={isRegister ? "/login" : "/register"}>{isRegister ? "Log in" : "Create an account"}</Link></>}
+      footer={<>{isRegister ? "Already have an account?" : "New to Orpheo?"}{" "}<Link className="font-semibold text-primary underline-offset-4 hover:underline" href={isRegister ? "/login" : "/register"}>{isRegister ? "Log in" : "Create an account"}</Link></>}
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
         {isRegister && <div className="space-y-2"><Label htmlFor="display-name">Display name</Label><Input id="display-name" ref={nameRef} required minLength={2} maxLength={60} autoComplete="nickname" value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="How should we call you?" /></div>}

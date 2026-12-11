@@ -1,24 +1,24 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: jam-room-postgres
+    container_name: orpheo-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: jam_admin
+      POSTGRES_USER: orpheo_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
-      POSTGRES_DB: jam_room
+      POSTGRES_DB: orpheo
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jam_admin -d jam_room"]
+      test: ["CMD-SHELL", "pg_isready -U orpheo_admin -d orpheo"]
       interval: 5s
       timeout: 5s
       retries: 10
   redis:
     image: redis:7-alpine
-    container_name: jam-room-redis
+    container_name: orpheo-redis
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:

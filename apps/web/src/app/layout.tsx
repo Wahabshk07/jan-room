@@ -1,14 +1,47 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { AuthProvider } from "@/components/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 
 export const metadata: Metadata = {
-  title: "Jan Room — Listen together",
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: "Orpheo — Listen together",
+    template: "%s · Orpheo",
+  },
   description: "Create a room, invite your people, and experience music in sync.",
+  applicationName: "Orpheo",
+  icons: {
+    icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icons/icon-192.png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Orpheo",
+    title: "Orpheo — Listen together",
+    description: "Create a room, invite your people, and experience music in sync.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Orpheo — Listen together",
+    description: "Create a room, invite your people, and experience music in sync.",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Orpheo",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#111827" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

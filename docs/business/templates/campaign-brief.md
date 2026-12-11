@@ -1,4 +1,4 @@
-# Jam Room Campaign Brief
+# Orpheo Campaign Brief
 
 Use one brief for every paid artist or partner campaign.
 
@@ -9,7 +9,7 @@ Use one brief for every paid artist or partner campaign.
 | Campaign name | |
 | Client / artist | |
 | Main contact | |
-| Campaign owner | Jam Room |
+| Campaign owner | Orpheo |
 | Start date | |
 | End date | |
 | Status | Proposed / Approved / In progress / Published / Completed |

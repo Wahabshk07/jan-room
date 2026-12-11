@@ -4,32 +4,32 @@ Use this as a starting point and personalise the first sentence for every artist
 
 ## First contact
 
-**Subject:** Invitation to be featured by Jam Room
+**Subject:** Invitation to be featured by Orpheo
 
 Hi [Artist / Team],
 
-We're building Jam Room, a Pakistan-focused music discovery and community platform with a mission to help independent artists reach new listeners and access more opportunities.
+We're building Orpheo, a Pakistan-focused music discovery and community platform with a mission to help independent artists reach new listeners and access more opportunities.
 
-We came across your work, especially [specific song, performance or project], and would love to explore featuring your story through a Jam Room artist discovery post or interview.
+We came across your work, especially [specific song, performance or project], and would love to explore featuring your story through a Orpheo artist discovery post or interview.
 
-The feature would introduce your music, creative journey and current work to the Jam Room audience. We would confirm the format, schedule, credits and any content-use permissions with you before publishing.
+The feature would introduce your music, creative journey and current work to the Orpheo audience. We would confirm the format, schedule, credits and any content-use permissions with you before publishing.
 
 Would you be open to a short conversation?
 
 Thank you,  
-Jam Room  
+Orpheo  
 Discover the sound. Support the artist.
 
 ## Follow-up
 
 Hi [Name],
 
-Just following up on the Jam Room feature invitation. We'd still love to learn more about your music and see whether a feature would be useful to you.
+Just following up on the Orpheo feature invitation. We'd still love to learn more about your music and see whether a feature would be useful to you.
 
 No pressure if the timing is not right. If you're interested, let us know the best contact and a suitable time.
 
 Thanks,  
-Jam Room
+Orpheo
 
 ## Questions for the artist
 

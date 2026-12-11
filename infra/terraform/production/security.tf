@@ -26,7 +26,7 @@ resource "aws_secretsmanager_secret" "runtime" {
 resource "aws_secretsmanager_secret_version" "runtime" {
   secret_id = aws_secretsmanager_secret.runtime.id
   secret_string = jsonencode({
-    DATABASE_URL       = "postgresql://jam_admin:${urlencode(random_password.database.result)}@${aws_db_instance.postgres.address}:5432/jam_room?schema=public"
+    DATABASE_URL       = "postgresql://orpheo_admin:${urlencode(random_password.database.result)}@${aws_db_instance.postgres.address}:5432/orpheo?schema=public"
     REDIS_URL          = "rediss://:${random_password.redis.result}@${aws_elasticache_replication_group.redis.primary_endpoint_address}:6379"
     JWT_ACCESS_SECRET  = random_password.jwt_access.result
     JWT_REFRESH_SECRET = random_password.jwt_refresh.result
@@ -36,7 +36,7 @@ resource "aws_secretsmanager_secret_version" "runtime" {
 
 resource "aws_security_group" "load_balancer" {
   name        = "${local.name}-alb"
-  description = "HTTPS ingress to Jam Room API"
+  description = "HTTPS ingress to Orpheo API"
   vpc_id      = aws_vpc.main.id
 
   ingress {

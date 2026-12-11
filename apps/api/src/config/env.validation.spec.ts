@@ -3,7 +3,7 @@ import { validateEnvironment } from './env.validation';
 describe('API deployment topology validation', () => {
   const required = {
     NODE_ENV: 'test',
-    DATABASE_URL: 'postgresql://localhost/jam_room',
+    DATABASE_URL: 'postgresql://localhost/orpheo',
     REDIS_URL: 'redis://localhost:6379',
     JWT_ACCESS_SECRET: 'a'.repeat(32),
     JWT_REFRESH_SECRET: 'b'.repeat(32),

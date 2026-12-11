@@ -1,10 +1,10 @@
 ---
-description: Jam Room frontend visual design rules — avoid generic AI-generated UI
+description: Orpheo frontend visual design rules — avoid generic AI-generated UI
 globs: apps/web/**/*.{ts,tsx,js,jsx,css}
 alwaysApply: true
 ---
 
-# Jam Room frontend design rules
+# Orpheo frontend design rules
 
 Read /docs/FRONTEND_DESIGN_PRINCIPLES.md before designing or modifying UI. Also follow root /AGENTS.md.
 

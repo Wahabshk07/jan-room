@@ -19,8 +19,8 @@
 cp .env.example .env
 docker compose up -d
 pnpm install
-pnpm --filter @jam-room/api db:migrate
-pnpm --filter @jam-room/api test
+pnpm --filter @orpheo/api db:migrate
+pnpm --filter @orpheo/api test
 pnpm typecheck
 pnpm build
 ```

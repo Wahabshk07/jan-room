@@ -32,13 +32,13 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: jam_admin
+          POSTGRES_USER: orpheo_admin
           POSTGRES_PASSWORD: ci_password
-          POSTGRES_DB: jam_room
+          POSTGRES_DB: orpheo
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U jam_admin -d jam_room"
+          --health-cmd "pg_isready -U orpheo_admin -d orpheo"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 15
@@ -59,7 +59,7 @@ jobs:
       NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
       PLAYWRIGHT_API_URL: http://127.0.0.1:4000
-      DATABASE_URL: postgresql://jam_admin:ci_password@127.0.0.1:5432/jam_room?schema=public
+      DATABASE_URL: postgresql://orpheo_admin:ci_password@127.0.0.1:5432/orpheo?schema=public
       REDIS_URL: redis://127.0.0.1:6379
       JWT_ACCESS_SECRET: ci-only-access-secret-should-be-at-least-32-characters-long
       JWT_REFRESH_SECRET: ci-only-refresh-secret-should-be-at-least-32-characters-long
@@ -82,10 +82,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Generate Prisma client
-        run: pnpm --filter @jam-room/api db:generate
+        run: pnpm --filter @orpheo/api db:generate
 
       - name: Apply database migrations
-        run: pnpm --filter @jam-room/api db:deploy
+        run: pnpm --filter @orpheo/api db:deploy
 
       - name: Lint all workspaces
         run: pnpm lint
@@ -104,20 +104,20 @@ jobs:
 
       - name: Build production Docker images
         run: |
-          docker build -f apps/api/Dockerfile -t jam-room-api:ci .
-          docker build --build-arg NEXT_PUBLIC_API_URL=http://127.0.0.1:4000 -f apps/web/Dockerfile -t jam-room-web:ci .
+          docker build -f apps/api/Dockerfile -t orpheo-api:ci .
+          docker build --build-arg NEXT_PUBLIC_API_URL=http://127.0.0.1:4000 -f apps/web/Dockerfile -t orpheo-web:ci .
 
       - name: Install Chromium for browser tests
-        run: pnpm --filter @jam-room/web exec playwright install --with-deps chromium
+        run: pnpm --filter @orpheo/web exec playwright install --with-deps chromium
 
       - name: Run browser end-to-end tests
-        run: pnpm --filter @jam-room/web test:e2e
+        run: pnpm --filter @orpheo/web test:e2e
 
       - name: Upload Playwright report and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jam-room-playwright-results
+          name: orpheo-playwright-results
           path: |
             apps/web/playwright-report/
             apps/web/test-results/

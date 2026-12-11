@@ -19,7 +19,7 @@ const environmentSchema = z.object({
   SPOTIFY_CLIENT_SECRET: z.string().optional(),
   SPOTIFY_MARKET: z.string().length(2).default('PK'),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().min(3).default('Jam Room <onboarding@resend.dev>'),
+  EMAIL_FROM: z.string().min(3).default('Orpheo <onboarding@resend.dev>'),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
 });
@@ -34,6 +34,6 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(`API environment validation failed: ${issues}`);
   }
   if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send password reset emails');
-  if (result.data.API_REPLICAS > 1) throw new Error('Jam Room currently requires one API replica; configure a shared Socket.IO Redis adapter before scaling horizontally');
+  if (result.data.API_REPLICAS > 1) throw new Error('Orpheo currently requires one API replica; configure a shared Socket.IO Redis adapter before scaling horizontally');
   return result.data;
 }

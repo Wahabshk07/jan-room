@@ -21,6 +21,6 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
-  console.log(`Jam Room API listening on http://localhost:${port}/api/v1`);
+  console.log(`Orpheo API listening on http://localhost:${port}/api/v1`);
 }
 void bootstrap();

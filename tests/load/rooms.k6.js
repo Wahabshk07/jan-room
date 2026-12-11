@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check } from 'k6';
 import { Rate, Trend } from 'k6/metrics';
 
-const failures = new Rate('jam_room_failures');
+const failures = new Rate('orpheo_failures');
 const roomListLatency = new Trend('room_list_latency', true);
 const chatHistoryLatency = new Trend('room_chat_history_latency', true);
 const baseUrl = (__ENV.BASE_URL || 'http://127.0.0.1:4000').replace(/\/$/, '');
@@ -37,7 +37,7 @@ export const options = {
     http_req_duration: ['p(95)<500', 'p(99)<1000'],
     'http_req_duration{endpoint:public_room_discovery}': ['p(95)<500'],
     room_list_latency: ['p(95)<500'],
-    jam_room_failures: ['rate<0.01'],
+    orpheo_failures: ['rate<0.01'],
     dropped_iterations: ['count==0'],
   },
 };

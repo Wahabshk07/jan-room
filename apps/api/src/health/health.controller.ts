@@ -7,7 +7,7 @@ export class HealthController {
 
   @Get()
   liveness() {
-    return { status: 'ok', service: 'jam-room-api', timestamp: new Date().toISOString() };
+    return { status: 'ok', service: 'orpheo-api', timestamp: new Date().toISOString() };
   }
 
   @Get('ready')
