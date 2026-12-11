@@ -118,8 +118,14 @@ export class AuthService {
     }
     if (user.artistApplication?.status === 'SUSPENDED') throw new ForbiddenException({ code: 'ARTIST_ACCESS_SUSPENDED', message: 'Artist Studio access is currently suspended.' });
     if (user.artistApplication?.status !== 'APPROVED' || !user.roles.includes('ARTIST')) {
-      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Jam Room account does not currently have an approved artist profile.' });
+      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });
     }
+  }
+
+  private portalRole(roles: string[]) {
+    if (roles.includes('ADMIN')) return 'ADMIN' as const;
+    if (roles.includes('OPERATOR')) return 'OPERATOR' as const;
+    return 'ARTIST' as const;
   }
 
   async loginArtistPortal(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {
@@ -127,7 +133,7 @@ export class AuthService {
     if (!user || user.status !== UserStatus.ACTIVE || !await argon2.verify(user.passwordHash, dto.password)) throw new UnauthorizedException('Email or password is incorrect');
     await this.assertArtistPortalAccess(user.id);
     const session = await this.issueSession(user.id, metadata);
-    return { ...session, portalRole: user.roles.includes('ADMIN') ? 'ADMIN' : user.roles.includes('OPERATOR') ? 'OPERATOR' : 'ARTIST' };
+    return { ...session, portalRole: this.portalRole(user.roles) };
   }
 
   async refreshArtistPortal(refreshToken?: string, metadata?: { userAgent?: string; ipAddress?: string }) {
@@ -135,7 +141,9 @@ export class AuthService {
     const existing = await this.prisma.authSession.findUnique({ where: { tokenHash: this.hashToken(refreshToken) }, select: { userId: true, revokedAt: true, expiresAt: true } });
     if (!existing || existing.revokedAt || existing.expiresAt <= new Date()) throw new UnauthorizedException('Refresh session is invalid or expired');
     await this.assertArtistPortalAccess(existing.userId);
-    return this.refresh(refreshToken, metadata);
+    const session = await this.refresh(refreshToken, metadata);
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: existing.userId }, select: { roles: true } });
+    return { ...session, portalRole: this.portalRole(user.roles) };
   }
 
   async login(dto: LoginDto, metadata?: { userAgent?: string; ipAddress?: string }) {

@@ -1,7 +1,8 @@
 # Artists API and access control
 
 ## Artist application
-- `POST /api/v1/artists/portal/register` creates a Jam Room account or securely links an existing account after verifying its password, then creates a pending artist application.
+- `POST /api/v1/artists/portal/register` creates an Orpheo account or securely links an existing account after verifying its password, then creates a pending artist application.
+- Cookie name for portal refresh sessions is `orpheo_artist_refresh` (HttpOnly, path `/api/v1/artists/portal`).
 - Existing listener roles are preserved. Registration never grants the ARTIST role.
 - `POST /api/v1/artists/portal/login` only issues a session to an approved artist, an operator or an admin. Pending, rejected, suspended and ordinary listener accounts are denied.
 - `POST /api/v1/artists/portal/refresh` rechecks the current database authorization state before rotating a refresh session.

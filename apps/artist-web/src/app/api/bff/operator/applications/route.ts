@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-const API_URL = (process.env.API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+const API_URL = (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 function allowed(request: NextRequest) {
   const origin = request.headers.get("origin");
   return (!origin || origin === request.nextUrl.origin) && request.headers.get("sec-fetch-site") !== "cross-site";

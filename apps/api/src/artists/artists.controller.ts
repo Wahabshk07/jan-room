@@ -10,7 +10,7 @@ import { OperatorGuard } from './guards/operator.guard';
 import { ReviewArtistApplicationDto } from './dto/review-artist-application.dto';
 import { ArtistsService } from './artists.service';
 
-const REFRESH_COOKIE = 'jam_room_refresh';
+const REFRESH_COOKIE = 'orpheo_artist_refresh';
 type AuthRequest = Request & { user: { userId: string } };
 
 @Controller('artists')
@@ -24,7 +24,6 @@ export class ArtistsController {
   private setRefreshCookie(response: Response, token: string, expiresAt: Date) {
     response.cookie(REFRESH_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/v1/artists/portal', expires: expiresAt });
   }
-
   @Post('portal/register')
   register(@Req() request: Request, @Body() dto: RegisterArtistDto) {
     this.assertTrustedOrigin(request);
@@ -36,7 +35,7 @@ export class ArtistsController {
     this.assertTrustedOrigin(request);
     const result = await this.auth.loginArtistPortal(dto, this.metadata(userAgent, ip));
     this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
-    return { accessToken: result.accessToken, user: result.user };
+    return { accessToken: result.accessToken, user: result.user, portalRole: result.portalRole };
   }
 
   @Post('portal/refresh')
@@ -44,7 +43,7 @@ export class ArtistsController {
     this.assertTrustedOrigin(request);
     const result = await this.auth.refreshArtistPortal(request.cookies?.[REFRESH_COOKIE] as string | undefined, this.metadata(userAgent, ip));
     this.setRefreshCookie(response, result.refreshToken, result.expiresAt);
-    return { accessToken: result.accessToken, user: result.user };
+    return { accessToken: result.accessToken, user: result.user, portalRole: result.portalRole };
   }
 
   @Post('portal/logout')

@@ -19,7 +19,7 @@ export class ArtistAccessGuard implements CanActivate {
     }
     if (user.artistApplication?.status === 'SUSPENDED') throw new ForbiddenException({ code: 'ARTIST_ACCESS_SUSPENDED', message: 'Artist Studio access is currently suspended.' });
     if (user.artistApplication?.status !== 'APPROVED' || !user.roles.includes('ARTIST')) {
-      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Jam Room account does not currently have an approved artist profile.' });
+      throw new ForbiddenException({ code: 'NOT_AN_ARTIST_YET', message: 'You are not an artist yet. Your Orpheo account does not currently have an approved artist profile.' });
     }
     return true;
   }
