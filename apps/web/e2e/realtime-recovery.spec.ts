@@ -27,7 +27,11 @@ async function startApi(): Promise<ChildProcess> {
 async function stopApi(child: ChildProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   await new Promise<void>(resolve => {
-    child.once("exit", () => resolve());
+    const force = setTimeout(() => child.kill("SIGKILL"), 5_000);
+    child.once("exit", () => {
+      clearTimeout(force);
+      resolve();
+    });
     child.kill("SIGTERM");
   });
 }
