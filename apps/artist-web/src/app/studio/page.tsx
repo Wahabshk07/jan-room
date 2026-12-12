@@ -25,11 +25,18 @@ export default function StudioPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     async function load() {
       try {
-        const refreshed = await fetch("/api/bff/auth/refresh", { method: "POST" });
-        const data = await refreshed.json();
+        let refreshed = await fetch("/api/bff/auth/refresh", { method: "POST", signal: controller.signal });
+        let data = await refreshed.json();
+        // One retry covers refresh-token rotation races from React Strict Mode double-mount.
+        if (!refreshed.ok && pendingCode(data) !== "ARTIST_APPLICATION_PENDING") {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          if (controller.signal.aborted) return;
+          refreshed = await fetch("/api/bff/auth/refresh", { method: "POST", signal: controller.signal });
+          data = await refreshed.json();
+        }
         if (!refreshed.ok) {
           if (pendingCode(data) === "ARTIST_APPLICATION_PENDING") {
             router.replace("/application-pending");
@@ -46,6 +53,7 @@ export default function StudioPage() {
         const response = await fetch("/api/bff/artists/me", {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
+          signal: controller.signal,
         });
         if (response.status === 401) throw new Error("Your session has expired. Please sign in again.");
         if (response.status === 403) {
@@ -56,18 +64,16 @@ export default function StudioPage() {
           }
         }
         if (!response.ok) throw new Error("Could not load your artist profile.");
-        const profileData = (await response.json()) as ArtistProfile;
-        if (active) setProfile(profileData);
+        setProfile((await response.json()) as ArtistProfile);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "Unable to load studio.");
+        if (controller.signal.aborted) return;
+        setError(e instanceof Error ? e.message : "Unable to load studio.");
       } finally {
-        if (active) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [router]);
 
   async function logout() {

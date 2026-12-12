@@ -55,7 +55,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     if (upstream.ok && token) {
       response.cookies.set(COOKIE, token, cookieOptions(60 * 60 * 24 * 30));
     }
-    if (action === "logout" || ((action === "refresh" || action === "login") && !upstream.ok)) {
+    // Clear on logout always. Clear on failed login so a bad password cannot keep a prior session.
+    // Do not clear on failed refresh: React Strict Mode can overlap two refresh calls; the loser
+    // would otherwise wipe the winner's newly rotated cookie.
+    if (action === "logout" || (action === "login" && !upstream.ok)) {
       response.cookies.set(COOKIE, "", cookieOptions(0));
     }
     return response;
