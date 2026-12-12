@@ -25,6 +25,11 @@ on:
         required: true
         default: "2m"
         type: string
+      run_realtime_smoke:
+        description: Also run Socket.IO join/chat/reconnect smoke (needs LOAD_TEST secrets)
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -77,3 +82,28 @@ jobs:
           path: load-summary.json
           if-no-files-found: ignore
           retention-days: 14
+
+  realtime:
+    name: Socket.IO realtime smoke
+    if: ${{ inputs.run_realtime_smoke }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run join/chat/reconnect smoke
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          ACCESS_TOKEN: ${{ secrets.LOAD_TEST_ACCESS_TOKEN }}
+          ROOM_ID: ${{ secrets.LOAD_TEST_ROOM_ID }}
+        run: |
+          if [ -z "$ACCESS_TOKEN" ] || [ -z "$ROOM_ID" ]; then
+            echo "LOAD_TEST_ACCESS_TOKEN and LOAD_TEST_ROOM_ID secrets are required." >&2
+            exit 1
+          fi
+          pnpm --filter @orpheo/api exec node ./scripts/realtime-load.mjs

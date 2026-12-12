@@ -97,4 +97,67 @@ describe('Redis Socket.IO adapter', () => {
       await Promise.allSettled([nodeA.close(), nodeB.close()]);
     }
   }, 20_000);
+
+  it('aggregates room presence across two API instances via fetchSockets', async () => {
+    const nodeA = await createClusterNode();
+    const nodeB = await createClusterNode();
+    const room = `room:presence-${Date.now()}`;
+
+    try {
+      const clientA = await connectClient(nodeA.port);
+      const clientB = await connectClient(nodeB.port);
+      await Promise.all([joinRoom(clientA, room), joinRoom(clientB, room)]);
+
+      const sockets = await nodeA.io.in(room).fetchSockets();
+      expect(sockets).toHaveLength(2);
+
+      const presencePayload = { roomId: room, onlineCount: sockets.length };
+      const seen = new Promise<typeof presencePayload>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('presence fan-out timed out')), 5_000);
+        clientB.once('room:presence', (payload: typeof presencePayload) => {
+          clearTimeout(timer);
+          resolve(payload);
+        });
+      });
+      nodeA.io.to(room).emit('room:presence', presencePayload);
+      await expect(seen).resolves.toEqual(presencePayload);
+
+      clientA.disconnect();
+      clientB.disconnect();
+    } finally {
+      await Promise.allSettled([nodeA.close(), nodeB.close()]);
+    }
+  }, 20_000);
+
+  it('recovers cross-instance delivery after Redis CLIENT PAUSE ends', async () => {
+    const control = new Redis(redisUrl, { maxRetriesPerRequest: null, enableOfflineQueue: false });
+    await whenReady(control);
+    const nodeA = await createClusterNode();
+    const nodeB = await createClusterNode();
+    const room = `room:redis-pause-${Date.now()}`;
+
+    try {
+      const clientA = await connectClient(nodeA.port);
+      const clientB = await connectClient(nodeB.port);
+      await Promise.all([joinRoom(clientA, room), joinRoom(clientB, room)]);
+
+      await control.client('PAUSE', 1500, 'WRITE');
+      await new Promise((resolve) => setTimeout(resolve, 1600));
+
+      const received = new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('post-pause broadcast timed out')), 8_000);
+        clientB.once('ping', (payload: string) => {
+          clearTimeout(timer);
+          resolve(payload);
+        });
+      });
+      nodeA.io.to(room).emit('ping', 'after-pause');
+      await expect(received).resolves.toBe('after-pause');
+
+      clientA.disconnect();
+      clientB.disconnect();
+    } finally {
+      await Promise.allSettled([control.quit(), nodeA.close(), nodeB.close()]);
+    }
+  }, 30_000);
 });

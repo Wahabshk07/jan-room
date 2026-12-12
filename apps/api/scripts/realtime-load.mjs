@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Authenticated Socket.IO smoke for room join + chat fan-out.
+ * Authenticated Socket.IO smoke: join, chat fan-out, reconnect rejoin.
  * Usage:
- *   ACCESS_TOKEN=... ROOM_ID=... node tests/load/realtime.mjs
+ *   ACCESS_TOKEN=... ROOM_ID=... pnpm --filter @orpheo/api exec node ./scripts/realtime-load.mjs
  * Optional: BASE_URL=http://127.0.0.1:4000 CLIENTS=4
  */
 import { io } from 'socket.io-client';
@@ -75,13 +75,22 @@ try {
     throw new Error(`unexpected chat payload: ${JSON.stringify(message)}`);
   }
 
+  listener.disconnect();
+  const reconnected = await connect('reconnect');
+  sockets[0] = reconnected;
+  const rejoin = await ask(reconnected, 'room:join', { roomId });
+  if (!rejoin?.success) throw new Error(`reconnect room:join failed: ${JSON.stringify(rejoin)}`);
+  if (!rejoin.data?.playback || !Array.isArray(rejoin.data?.messages)) {
+    throw new Error('reconnect snapshot missing playback or messages');
+  }
+
   console.log(JSON.stringify({
     ok: true,
     baseUrl,
     roomId,
     clients,
-    joinMs: 'n/a',
     chatFanOut: 'ok',
+    reconnect: 'ok',
   }));
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

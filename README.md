@@ -127,7 +127,7 @@ Useful checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`, 
 - Refresh credentials are handled through the web BFF's HttpOnly cookie; do not move them into localStorage or client-persisted state.
 - Each client plays its own provider-authorized media; the API does not relay copyrighted audio.
 - Existing architecture docs describe host-only playback controls. Confirm current service authorization before changing or documenting playback permissions.
-- The current Socket.IO gateway uses the in-process adapter. Do not scale API replicas until a shared adapter and routing requirements are implemented and tested.
+- The API uses the Socket.IO Redis adapter. Keep `API_REPLICAS=1` until sticky sessions (or websocket-only clients) are verified; cross-instance broadcast/presence are covered by `apps/api/src/realtime/redis-io.adapter.spec.ts`.
 
 ## Folder documentation standard
 

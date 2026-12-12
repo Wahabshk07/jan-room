@@ -9,6 +9,7 @@ Operational runbooks with prerequisites, safe execution, expected signals and cl
 ## Files
 
 - `load-testing.md` — HTTP k6 and Socket.IO smoke guidance.
+- `capacity-baseline.md` — filed SLO results and tested single-replica topology for #34.
 - `backups-and-restore.md` — Compose PostgreSQL dump/restore drill and retention.
 - `incident-runbooks.md` — API, database, Redis, provider and rollback procedures.
 - `security-baseline.md` — current auth/header/rate-limit posture and open #44 gaps.

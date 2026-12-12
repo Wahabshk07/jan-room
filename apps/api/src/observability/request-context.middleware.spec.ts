@@ -15,7 +15,7 @@ describe('RequestContextMiddleware', () => {
       setHeader: (name: string, value: string) => {
         headers[name] = value;
       },
-      on: (_event: string, _listener: () => void) => res,
+      on: () => res,
       statusCode: 200,
     } as unknown as Response;
     let nextCalled = false;

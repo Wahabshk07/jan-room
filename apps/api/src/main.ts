@@ -38,6 +38,9 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
+  app.getHttpServer().on('close', () => {
+    void redisIoAdapter.close();
+  });
   console.log(`Orpheo API listening on http://localhost:${port}/api/v1`);
 }
 void bootstrap();

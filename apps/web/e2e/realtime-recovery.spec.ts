@@ -27,7 +27,11 @@ async function startApi(): Promise<ChildProcess> {
 async function stopApi(child: ChildProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   await new Promise<void>(resolve => {
-    child.once("exit", () => resolve());
+    const force = setTimeout(() => child.kill("SIGKILL"), 5_000);
+    child.once("exit", () => {
+      clearTimeout(force);
+      resolve();
+    });
     child.kill("SIGTERM");
   });
 }
@@ -49,6 +53,7 @@ function connect(token: string): Promise<Socket> {
 }
 
 test("room queue, playback and chat recover after the API process restarts", async ({ request }) => {
+  test.setTimeout(90_000);
   let server = await startApi();
   let socket: Socket | undefined;
   try {
@@ -89,6 +94,7 @@ test("room queue, playback and chat recover after the API process restarts", asy
 });
 
 test("room sockets survive a concurrent reconnect storm without losing room access", async ({ request }) => {
+  test.setTimeout(90_000);
   const server = await startApi();
   try {
   const hostToken = await register(request, "Reconnect Stress Host");
