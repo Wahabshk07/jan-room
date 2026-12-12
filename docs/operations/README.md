@@ -16,6 +16,8 @@ Operational runbooks with prerequisites, safe execution, expected signals and cl
 - `frontend-quality.md` — Playwright desktop/mobile gates, axe checks, and manual a11y checklist for #45.
 - `observability-baseline.md` — correlation, health probes, backup drill evidence, and RPO/RTO targets for #46.
 - `alerting.md` — readiness/latency/error alert matrix and webhook/uptime wiring for #46.
+- `release-checklist.md` — Phase 10 (#35) go/no-go checklist, phase evidence, and human deploy approval.
+- `rollback-rehearsal.md` — image/redeploy rollback path without destructive down-migrations.
 
 ## Safe change workflow
 

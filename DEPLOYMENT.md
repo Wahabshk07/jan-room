@@ -89,3 +89,4 @@ Do not enable the `self-hosted` profile when Vercel is serving the frontend.
 - Confirm login/refresh cookies work over HTTPS. If the frontend and API are on different sites, cookie SameSite/Secure policy and browser third-party-cookie restrictions must be reviewed; CORS alone does not solve cookie policy.
 - Run database backups (`./scripts/db-backup.sh`), retention (`./scripts/db-backup-retain.sh`), and a restore drill before accepting real users.
 - Wire readiness alerting (`docs/operations/alerting.md`, optional `./scripts/health-alert.sh`) before inviting real traffic.
+- Complete `docs/operations/release-checklist.md` and obtain explicit human approval before production cutover. Use `./scripts/release-smoke.sh` against the candidate environment.
