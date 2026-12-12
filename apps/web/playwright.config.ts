@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
-const apiURL = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:4000";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
+const apiURL = process.env.PLAYWRIGHT_API_URL ?? "http://127.0.0.1:4000";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -19,13 +19,14 @@ export default defineConfig({
       command: "pnpm --filter @orpheo/api start",
       url: `${apiURL}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
+      timeout: 120_000,
     },
     {
-      command: "pnpm --filter @orpheo/web exec next start --port 3000 --hostname localhost",
+      // Bind all interfaces so CI (127.0.0.1) and local (localhost) health checks both work.
+      command: "pnpm --filter @orpheo/web exec next start --port 3000 --hostname 0.0.0.0",
       url: baseURL,
       reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
+      timeout: 120_000,
     },
   ],
 });
