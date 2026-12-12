@@ -13,9 +13,9 @@ export const pagesSitemapQuery = `*[_type == "page" && defined(slug.current)]{
 }`;
 
 export const postsQuery = `*[_type == "post" && defined(slug.current)] | order(publishedAt desc){
-  _id, title, "slug": slug.current, excerpt, coverImage, publishedAt, seoTitle, seoDescription, _updatedAt
+  _id, title, "slug": slug.current, excerpt, coverImage, publishedAt, contentPillar, paidDisclosure, seoTitle, seoDescription, _updatedAt
 }`;
 
 export const postBySlugQuery = `*[_type == "post" && slug.current == $slug][0]{
-  _id, title, "slug": slug.current, excerpt, coverImage, publishedAt, body, seoTitle, seoDescription, _updatedAt
+  _id, title, "slug": slug.current, excerpt, coverImage, publishedAt, contentPillar, paidDisclosure, body, seoTitle, seoDescription, _updatedAt
 }`;

@@ -34,6 +34,8 @@ export type CmsPost = SeoFields & {
   excerpt?: string | null;
   coverImage?: { asset?: { _ref?: string }; alt?: string } | null;
   publishedAt?: string | null;
+  contentPillar?: string | null;
+  paidDisclosure?: boolean | null;
   body?: unknown[] | null;
   _updatedAt?: string;
 };
