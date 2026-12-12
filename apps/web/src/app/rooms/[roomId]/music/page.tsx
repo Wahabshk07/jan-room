@@ -24,6 +24,7 @@ export default function RoomMusicPage() {
     busy,
     error,
     liveError,
+    connected,
     onlineCount,
     playing,
     playbackState,
@@ -68,14 +69,23 @@ export default function RoomMusicPage() {
         </div>
 
         {(error || liveError) && (
-          <p
+          <div
             role="alert"
-            className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300"
+            className="mt-6 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive"
           >
-            {error || liveError}
-          </p>
+            <p>{error || liveError}</p>
+            <button
+              type="button"
+              className="mt-3 text-xs font-semibold underline underline-offset-4"
+              onClick={() => window.location.reload()}
+            >
+              Retry connection
+            </button>
+          </div>
         )}
-        <p className="mt-3 text-xs text-muted-foreground">{onlineCount} listening now</p>
+        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
+          {accessToken && !connected ? "Connecting to the live room…" : `${onlineCount} listening now`}
+        </p>
 
         {currentTrack?.provider === "YOUTUBE" &&
           playbackState &&

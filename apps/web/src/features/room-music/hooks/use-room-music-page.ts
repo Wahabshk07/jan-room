@@ -30,6 +30,7 @@ export function useRoomMusicPage(
   const {
     onlineCount,
     playing,
+    connected,
     playbackState,
     messages,
     sendMessage,
@@ -85,6 +86,7 @@ export function useRoomMusicPage(
     busy,
     error,
     liveError,
+    connected,
     onlineCount,
     playing,
     playbackState,

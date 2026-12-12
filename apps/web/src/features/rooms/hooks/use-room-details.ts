@@ -25,8 +25,10 @@ export function useRoomDetails(
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingRoom, setLoadingRoom] = useState(true);
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    setLoadingRoom(true);
     try {
       const data = await roomsRequest<Room>("/" + roomId, accessToken, { signal });
       if (signal?.aborted) return;
@@ -72,7 +74,10 @@ export function useRoomDetails(
       setError("");
     } catch (cause) {
       if (signal?.aborted) return;
+      setRoom(null);
       setError(cause instanceof Error ? cause.message : "Could not load room.");
+    } finally {
+      if (!signal?.aborted) setLoadingRoom(false);
     }
   }, [accessToken, roomId]);
 
@@ -197,6 +202,8 @@ export function useRoomDetails(
     setConfirmDelete,
     error,
     busy,
+    loadingRoom,
+    reload: () => void load(),
     updateRoom,
     createInvite,
     revokeInvite,

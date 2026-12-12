@@ -11,13 +11,18 @@ type RoomChatPanelProps = {
 
 export function RoomChatPanel({ messages, onSendMessage }: RoomChatPanelProps) {
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content) return;
-
-    if (await onSendMessage(content)) setDraft("");
+    if (!content || sending) return;
+    setSending(true);
+    try {
+      if (await onSendMessage(content)) setDraft("");
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -62,7 +67,7 @@ export function RoomChatPanel({ messages, onSendMessage }: RoomChatPanelProps) {
         />
         <button
           type="submit"
-          disabled={!draft.trim()}
+          disabled={!draft.trim() || sending}
           aria-label="Send message"
           className="rounded-xl bg-orange-400 px-3 text-black disabled:opacity-40"
         >

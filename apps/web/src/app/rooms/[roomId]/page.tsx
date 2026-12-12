@@ -18,7 +18,21 @@ export default function RoomDetailsPage() {
       <SiteHeader />
       <section className="mx-auto max-w-4xl py-10 sm:py-14">
         <Link href="/rooms" className="inline-flex items-center gap-2 text-[11px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Discover rooms</Link>
-        {details.error && !details.room && <div role="alert" className="mt-10 rounded-xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-300">{details.error} <Link href="/rooms" className="ml-2 underline">Browse rooms</Link></div>}
+        {details.loadingRoom && !details.room && (
+          <div aria-label="Loading room" className="mt-10 space-y-4">
+            <div className="h-10 w-2/3 animate-pulse rounded-lg bg-muted" />
+            <div className="h-40 animate-pulse rounded-2xl bg-muted" />
+          </div>
+        )}
+        {details.error && !details.room && !details.loadingRoom && (
+          <div role="alert" className="mt-10 rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-sm text-destructive">
+            <p>{details.error}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button type="button" onClick={details.reload} className="jr-button-secondary !min-h-10">Try again</button>
+              <Link href="/rooms" className="jr-button-secondary !min-h-10">Browse rooms</Link>
+            </div>
+          </div>
+        )}
         {details.room && <>
           <RoomOverview room={details.room} roomId={roomId} isMember={details.isMember} isHost={details.isHost} busy={details.busy} inviteLink={details.inviteLink}
             onEdit={() => details.setEditing(true)} onInvite={() => void details.createInvite()} onJoin={() => void details.joinRoom()}
