@@ -65,7 +65,7 @@ The API binds to localhost by default so it can sit behind a TLS reverse proxy. 
 - Set `NEXT_PUBLIC_API_URL` to the public API origin, without a trailing slash.
 - Set `WEB_URL` and `CORS_ORIGINS` to exact frontend origins (scheme and host); include each production custom domain explicitly.
 - Configure the API host's TLS certificate and WebSocket upgrade forwarding.
-- Keep `API_REPLICAS=1`. The current Socket.IO gateway uses the in-process adapter; horizontal API scaling needs a shared Socket.IO adapter and coordinated deployment first.
+- The API always attaches the Socket.IO Redis adapter (`SOCKET_IO_ADAPTER=redis`). Keep `API_REPLICAS=1` until sticky sessions (or websocket-only clients) are verified at the load balancer; then raise replicas only after cross-instance broadcast and presence checks pass.
 - Keep PostgreSQL, Redis, and `music_data` on persistent storage. Configure automated database backups and test restoration.
 - The local uploaded-music directory is persistent in Compose, but a single Docker host is not highly available. For production resilience, migrate uploads to durable object storage before scaling or replacing the host.
 - Use managed PostgreSQL/Redis when possible. If using the Compose databases, monitor disk space, memory, backups, and security updates.

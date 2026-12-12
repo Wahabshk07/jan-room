@@ -8,7 +8,8 @@ k6 load scenarios for room traffic. Do not target production without approval.
 
 ## Files
 
-- `rooms.k6.js` — Implementation/configuration; read with its owning feature.
+- `rooms.k6.js` — HTTP room-discovery (and optional chat-history) k6 profiles.
+- Socket.IO join/chat smoke: `apps/api/scripts/realtime-load.mjs`.
 
 ## Safe change workflow
 

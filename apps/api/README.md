@@ -20,6 +20,7 @@ NestJS backend exposing REST /api/v1 and Socket.IO. Composes features, validates
 ## Child folders
 
 - [`prisma/`](prisma/README.md)
+- [`scripts/`](scripts/) — local load/smoke helpers (for example realtime Socket.IO fan-out)
 - [`src/`](src/README.md)
 
 ## Safe change workflow

@@ -30,7 +30,7 @@
 | 3 | Playback engine and queue concurrency | [#31](https://github.com/Wahabshk07/orpheo/issues/31) | One dedicated PR linked to #31 | Concurrent playback and queue mutations remain deterministic and clients converge |
 | 4 | Realtime chat, presence and reconnect recovery | [#32](https://github.com/Wahabshk07/orpheo/issues/32) | One dedicated PR linked to #32 | Stable pagination, reconnect recovery, presence and multi-user socket tests pass |
 | 5 | Music providers, uploads and storage | [#33](https://github.com/Wahabshk07/orpheo/issues/33) | One dedicated PR linked to #33 | Provider failure isolation and upload validation/access/cleanup tests pass |
-| 6 | Performance and realtime scalability | [#34](https://github.com/Wahabshk07/orpheo/issues/34) | One dedicated PR linked to #34 | Repeatable load evidence, documented SLOs and verified multi-instance adapter if scaling |
+| 6 | Performance and realtime scalability | [#34](https://github.com/Wahabshk07/orpheo/issues/34) | One dedicated PR linked to #34 | Repeatable load evidence, documented SLOs and verified multi-instance adapter if scaling. **Local progress:** Redis Socket.IO adapter + cross-instance Jest test + HTTP k6 smoke + Socket chat smoke landed; staging dual-instance/sticky-session proof and repeated baselines still open. |
 | 7 | Production readiness and release verification | [#35](https://github.com/Wahabshk07/orpheo/issues/35) | One dedicated PR linked to #35 | Backup restore, rollback, monitoring, production-like E2E/load and security gates complete |
 
 ## Pull request checklist

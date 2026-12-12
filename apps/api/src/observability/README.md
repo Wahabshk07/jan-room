@@ -17,6 +17,8 @@ Production scraping requires a bearer token in `METRICS_TOKEN`. Use a random sec
 - `metrics.module.ts` — global metrics provider and interceptor registration.
 - `metrics.service.ts` — bounded in-process counters and histograms.
 - `metrics.service.spec.ts` — metrics behavior tests.
+- `request-context.middleware.ts` — `x-request-id` correlation and privacy-safe HTTP access logs.
+- `request-context.middleware.spec.ts` — request-id acceptance tests.
 
 ## Limitations
 

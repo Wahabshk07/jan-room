@@ -4,6 +4,7 @@ const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   API_REPLICAS: z.coerce.number().int().min(1).default(1),
+  SOCKET_IO_ADAPTER: z.enum(['redis']).default('redis'),
   METRICS_TOKEN: z.string().min(32).optional(),
   WEB_URL: z.string().url().default('http://localhost:3000'),
   CORS_ORIGINS: z.string().optional().refine(
@@ -34,6 +35,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(`API environment validation failed: ${issues}`);
   }
   if (result.data.NODE_ENV === 'production' && !result.data.RESEND_API_KEY) throw new Error('RESEND_API_KEY is required in production to send password reset emails');
-  if (result.data.API_REPLICAS > 1) throw new Error('Orpheo currently requires one API replica; configure a shared Socket.IO Redis adapter before scaling horizontally');
+  if (result.data.API_REPLICAS > 1 && result.data.SOCKET_IO_ADAPTER !== 'redis') {
+    throw new Error('API_REPLICAS > 1 requires SOCKET_IO_ADAPTER=redis and sticky sessions (or websocket-only clients) at the load balancer');
+  }
   return result.data;
 }

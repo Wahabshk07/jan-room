@@ -8,9 +8,9 @@ Runtime environment validation and trusted-origin policy.
 
 ## Files
 
-- `allowed-origins.ts` — Implementation/configuration; read with its owning feature.
-- `env.validation.spec.ts` — Automated tests.
-- `env.validation.ts` — Implementation/configuration; read with its owning feature.
+- `allowed-origins.ts` — trusted browser origins for CORS/Socket.IO.
+- `env.validation.spec.ts` — deployment topology and required-secret tests.
+- `env.validation.ts` — Zod validation for API runtime env, including `API_REPLICAS` and `SOCKET_IO_ADAPTER`.
 
 ## Safe change workflow
 

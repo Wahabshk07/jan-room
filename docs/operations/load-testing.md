@@ -4,7 +4,7 @@
 
 `tests/load/rooms.k6.js` measures public room discovery and optionally authenticated chat-history reads. It checks API liveness before load and dependency readiness afterward. When a test token and room ID are supplied, it samples chat-history reads once per 120 iterations so the test does not mistake the per-user API rate limit for server capacity.
 
-This is an HTTP/API baseline, not a Socket.IO concurrency, chat fan-out, synchronized playback, provider API or media-bandwidth test. The API exposes aggregate Socket.IO event counters at `/metrics`, but those counters do not measure event delivery latency or fan-out. Do not claim realtime capacity from this HTTP-only profile.
+This is an HTTP/API baseline. Pair it with `apps/api/scripts/realtime-load.mjs` for authenticated Socket.IO join and chat fan-out smoke. Neither script measures synchronized playback, provider APIs or media bandwidth. Aggregate Socket.IO counters at `/api/v1/metrics` do not measure event delivery latency or fan-out. Do not claim realtime capacity from the HTTP-only profile alone.
 
 ## Profiles
 
@@ -37,6 +37,15 @@ BASE_URL=https://staging-api.example.com ACCESS_TOKEN='<short-lived-token>' ROOM
 ```
 
 Never commit tokens. Use staging or a dedicated load environment. The GitHub Actions workflow is manual, accepts the same profiles and stores the k6 summary as an artifact. Remote targets must use HTTPS. Do not run an aggressive load against production without explicit approval.
+
+## Socket.IO smoke
+
+```bash
+ACCESS_TOKEN='<short-lived-token>' ROOM_ID='<room-uuid>' BASE_URL=http://127.0.0.1:4000 \
+  pnpm --filter @orpheo/api exec node ./scripts/realtime-load.mjs
+```
+
+Use at least two clients (`CLIENTS=2` default). The script joins every client to the room, sends a chat message from one socket, and asserts the other receives `chat:message`. This validates fan-out on the running topology; for multi-instance proof also run `pnpm --filter @orpheo/api test -- redis-io.adapter.spec.ts`.
 
 ## Pass criteria and reporting
 

@@ -8,7 +8,10 @@ Operational runbooks with prerequisites, safe execution, expected signals and cl
 
 ## Files
 
-- `load-testing.md` — Implementation/configuration; read with its owning feature.
+- `load-testing.md` — HTTP k6 and Socket.IO smoke guidance.
+- `backups-and-restore.md` — Compose PostgreSQL dump/restore drill and retention.
+- `incident-runbooks.md` — API, database, Redis, provider and rollback procedures.
+- `security-baseline.md` — current auth/header/rate-limit posture and open #44 gaps.
 
 ## Safe change workflow
 

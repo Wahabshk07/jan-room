@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnvironment } from './config/env.validation';
 import { AuthModule } from './auth/auth.module';
@@ -8,6 +8,7 @@ import { RoomsModule } from './rooms/rooms.module';
 import { MusicModule } from './music/music.module';
 import { SocialModule } from './social/social.module';
 import { MetricsModule } from './observability/metrics.module';
+import { RequestContextMiddleware } from './observability/request-context.middleware';
 import { ArtistsModule } from './artists/artists.module';
 
 @Module({
@@ -27,4 +28,8 @@ import { ArtistsModule } from './artists/artists.module';
     ArtistsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}

@@ -24,8 +24,11 @@ describe('API deployment topology validation', () => {
     expect(() => validateEnvironment({ ...required, NODE_ENV: 'production' })).toThrow(/RESEND_API_KEY is required/);
   });
 
-  it('fails fast when multiple API replicas are configured without a shared socket adapter', () => {
+  it('allows multiple API replicas when the Redis socket adapter is configured', () => {
     process.env.API_REPLICAS = '2';
-    expect(() => validateEnvironment(required)).toThrow(/requires one API replica/);
+    expect(validateEnvironment({
+      ...required,
+      SOCKET_IO_ADAPTER: 'redis',
+    }).API_REPLICAS).toBe(2);
   });
 });
