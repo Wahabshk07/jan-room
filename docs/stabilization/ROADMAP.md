@@ -31,7 +31,7 @@
 | 4 | Realtime chat, presence and reconnect recovery | [#32](https://github.com/Wahabshk07/orpheo/issues/32) | One dedicated PR linked to #32 | Stable pagination, reconnect recovery, presence and multi-user socket tests pass |
 | 5 | Music providers, uploads and storage | [#33](https://github.com/Wahabshk07/orpheo/issues/33) | One dedicated PR linked to #33 | Provider failure isolation and upload validation/access/cleanup tests pass |
 | 6 | Performance and realtime scalability | [#34](https://github.com/Wahabshk07/orpheo/issues/34) | One dedicated PR linked to #34 | Repeatable load evidence, documented SLOs and verified multi-instance adapter. Dual-node broadcast/presence + Redis pause recovery tests pass; local 3× smoke baselines filed; keep `API_REPLICAS=1` until sticky LB proof. |
-| 7 | Production readiness and release verification | [#35](https://github.com/Wahabshk07/orpheo/issues/35) | One dedicated PR linked to #35 | Backup restore, rollback, monitoring, production-like E2E/load and security gates complete |
+| 7 | Production readiness and release verification | [#35](https://github.com/Wahabshk07/orpheo/issues/35) | One dedicated PR linked to #35 | Checklist + smoke/rollback docs filed; preceding phases closed; **human approval still required before production traffic** |
 
 ## Pull request checklist
 
