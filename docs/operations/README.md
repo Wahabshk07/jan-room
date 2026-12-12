@@ -14,6 +14,8 @@ Operational runbooks with prerequisites, safe execution, expected signals and cl
 - `incident-runbooks.md` — API, database, Redis, provider and rollback procedures.
 - `security-baseline.md` — current auth/header/rate-limit posture and open #44 gaps.
 - `frontend-quality.md` — Playwright desktop/mobile gates, axe checks, and manual a11y checklist for #45.
+- `observability-baseline.md` — correlation, health probes, backup drill evidence, and RPO/RTO targets for #46.
+- `alerting.md` — readiness/latency/error alert matrix and webhook/uptime wiring for #46.
 
 ## Safe change workflow
 

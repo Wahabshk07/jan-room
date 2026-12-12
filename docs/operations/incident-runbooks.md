@@ -2,6 +2,8 @@
 
 Severity: **SEV-1** user-facing outage or data loss risk · **SEV-2** degraded realtime/auth · **SEV-3** partial provider or non-critical UI.
 
+Alert routing and thresholds: [alerting.md](./alerting.md). Baseline evidence and RPO/RTO: [observability-baseline.md](./observability-baseline.md).
+
 Never paste tokens, passwords, cookies, uploaded media, or personal data into tickets or chat.
 
 ## API outage
