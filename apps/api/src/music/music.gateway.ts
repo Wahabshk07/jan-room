@@ -2,7 +2,7 @@ import {
   ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect,
   SubscribeMessage, WebSocketGateway, WebSocketServer,
 } from '@nestjs/websockets';
-import { Inject, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
@@ -24,10 +24,16 @@ type AuthenticatedSocket = Socket & { data: { userId?: string; sessionId?: strin
 })
 export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
   @WebSocketServer() server!: Server;
+  private readonly logger = new Logger(MusicGateway.name);
   private revocationSweep?: ReturnType<typeof setInterval>;
 
   constructor(private readonly jwt: JwtService, private readonly music: MusicService, private readonly social: SocialService, @Inject(MetricsService) private readonly metrics: Pick<MetricsService, 'recordSocket'> = { recordSocket: () => undefined },
   ) {}
+
+  private logSocket(event: string, client: AuthenticatedSocket, extra: Record<string, unknown> = {}) {
+    // Privacy-safe: socket id + outcome only — never tokens, emails, or message bodies.
+    this.logger.log(JSON.stringify({ event, socketId: client.id, ...extra }));
+  }
 
   onModuleInit() {
     this.revocationSweep = setInterval(() => {
@@ -58,8 +64,10 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
   }
 
   async handleConnection(client: AuthenticatedSocket) {
+    this.metrics.recordSocket('connect');
     const token = client.handshake.auth?.token;
     if (typeof token !== 'string' || !token) {
+      this.logSocket('socket.connect', client, { ok: false, reason: 'missing_token' });
       client.disconnect(true);
       return;
     }
@@ -69,8 +77,13 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
       client.data.userId = payload.sub;
       client.data.sessionId = payload.sid;
       client.data.expiresAt = payload.exp * 1000;
-      if (!await this.isSocketActive(client)) return;
+      if (!await this.isSocketActive(client)) {
+        this.logSocket('socket.connect', client, { ok: false, reason: 'session_inactive' });
+        return;
+      }
+      this.logSocket('socket.connect', client, { ok: true });
     } catch {
+      this.logSocket('socket.connect', client, { ok: false, reason: 'auth_failed' });
       client.disconnect(true);
     }
   }
@@ -116,6 +129,8 @@ export class MusicGateway implements OnGatewayConnection, OnGatewayDisconnect, O
   }
 
   async handleDisconnect(client: AuthenticatedSocket) {
+    this.metrics.recordSocket('disconnect');
+    this.logSocket('socket.disconnect', client, { rooms: client.data.roomIds?.size ?? 0 });
     for (const roomId of client.data.roomIds ?? []) await this.publishPresence(roomId);
   }
 

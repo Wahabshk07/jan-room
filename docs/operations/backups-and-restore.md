@@ -12,12 +12,16 @@ Logical dumps of the Compose PostgreSQL database used for local and self-hosted 
 
 Writes `.data/backups/orpheo-<utc>.sql.gz`. Override destination with `BACKUP_DIR`. Fail closed if the dump is empty.
 
-Suggested retention for self-hosted Compose: keep the last 7 daily dumps and one weekly dump for 4 weeks. Delete older files manually or via cron.
+Suggested retention for self-hosted Compose: keep the last 7 daily dumps (`BACKUP_KEEP=7`). Prune with:
+
+```bash
+./scripts/db-backup-retain.sh
+```
 
 Example daily cron (host that runs Docker Compose):
 
 ```cron
-15 2 * * * cd /path/to/orpheo && ./scripts/db-backup.sh >> /var/log/orpheo-backup.log 2>&1
+15 2 * * * cd /path/to/orpheo && ./scripts/db-backup.sh && ./scripts/db-backup-retain.sh >> /var/log/orpheo-backup.log 2>&1
 ```
 
 ## Restore drill (isolated database)

@@ -87,4 +87,5 @@ Do not enable the `self-hosted` profile when Vercel is serving the frontend.
 - Confirm browser API requests succeed from the deployed Vercel domain.
 - Confirm Socket.IO connects over WSS and room playback/chat events work across two separate browser sessions.
 - Confirm login/refresh cookies work over HTTPS. If the frontend and API are on different sites, cookie SameSite/Secure policy and browser third-party-cookie restrictions must be reviewed; CORS alone does not solve cookie policy.
-- Run database backups and a restore drill before accepting real users.
+- Run database backups (`./scripts/db-backup.sh`), retention (`./scripts/db-backup-retain.sh`), and a restore drill before accepting real users.
+- Wire readiness alerting (`docs/operations/alerting.md`, optional `./scripts/health-alert.sh`) before inviting real traffic.
