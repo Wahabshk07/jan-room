@@ -20,6 +20,7 @@ Backend source root. main.ts bootstraps Nest; app.module.ts composes feature mod
 - [`music/`](music/README.md)
 - [`realtime/`](realtime/README.md)
 - [`rooms/`](rooms/README.md)
+- [`security/`](security/README.md)
 - [`social/`](social/README.md)
 
 ## Safe change workflow
