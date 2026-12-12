@@ -23,7 +23,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Pr
             <span className="text-lg font-semibold tracking-tight">Orpheo</span>
           </Link>
           <div className="relative max-w-md">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Your music. Your people.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-indigo-soft">Your music. Your people.</p>
             <h2 className="mt-6 font-serif text-5xl font-normal leading-[1.04] tracking-tight xl:text-6xl">
               Good music is better together.
             </h2>
@@ -31,7 +31,7 @@ export function AuthLayout({ eyebrow, title, description, children, footer }: Pr
               Make a room, invite your people, and listen in sync.
             </p>
           </div>
-          <p className="relative text-[10px] uppercase tracking-[0.16em] text-white/45">Listen together, wherever you are</p>
+          <p className="relative text-[10px] uppercase tracking-[0.16em] text-white/70">Listen together, wherever you are</p>
         </aside>
 
         <section className="flex min-h-[calc(100svh-4rem)] flex-col justify-center px-5 py-10 sm:px-12 lg:px-14 xl:px-20">

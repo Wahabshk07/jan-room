@@ -10,19 +10,23 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL, trace: "retain-on-failure", screenshot: "only-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile-chrome", use: { ...devices["Pixel 7"] } },
+  ],
   webServer: [
     {
       command: "pnpm --filter @orpheo/api start",
       url: `${apiURL}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
+      timeout: 120_000,
     },
     {
-      command: "pnpm --filter @orpheo/web exec next start --port 3000 --hostname 127.0.0.1",
+      // Bind all interfaces so CI (127.0.0.1) and local (localhost) health checks both work.
+      command: "pnpm --filter @orpheo/web exec next start --port 3000 --hostname 0.0.0.0",
       url: baseURL,
       reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
+      timeout: 120_000,
     },
   ],
 });

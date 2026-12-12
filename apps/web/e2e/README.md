@@ -4,13 +4,25 @@
 
 ## Purpose
 
-Playwright end-to-end tests for visible authentication and room workflows.
+Playwright end-to-end tests for authentication, rooms, accessibility, and realtime recovery.
 
 ## Files
 
-- `auth.spec.ts` — Authentication workflows.
-- `realtime-recovery.spec.ts` — API process-restart persistence and concurrent socket reconnect-storm tests.
+- `accessibility.spec.ts` — axe WCAG gates and keyboard smoke.
+- `auth.spec.ts` — Authentication workflows and duplicate-submit guard.
+- `helpers.ts` — Console/pageerror production gates.
+- `marketing.spec.ts` — Marketing routes.
+- `realtime-recovery.spec.ts` — API process-restart persistence and reconnect storms.
 - `rooms.spec.ts` — Room and multi-user workflows.
+
+## Projects
+
+Configured in `playwright.config.ts`:
+
+- `chromium` — Desktop Chrome
+- `mobile-chrome` — Pixel 7
+
+Manual accessibility checklist: `docs/operations/frontend-quality.md`.
 
 ## Safe change workflow
 

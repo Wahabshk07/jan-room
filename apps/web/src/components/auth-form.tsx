@@ -26,6 +26,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setError("");
     if (isRegister && displayName.trim().length < 2) {
       setError("Enter a display name with at least 2 characters.");
@@ -89,7 +90,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </div>
         </div>
         {error && <p role="alert" className="border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={submitting} className="h-11 w-full rounded-md font-semibold">{submitting ? <LoaderCircle size={16} className="animate-spin" /> : <>{isRegister ? "Create account" : "Log in"} <ArrowRight size={16} /></>}</Button>
+        <Button type="submit" disabled={submitting} aria-busy={submitting} className="h-11 w-full rounded-md font-semibold">{submitting ? <><LoaderCircle size={16} className="animate-spin" aria-hidden /><span className="sr-only">{isRegister ? "Create account" : "Log in"}</span></> : <>{isRegister ? "Create account" : "Log in"} <ArrowRight size={16} /></>}</Button>
       </form>
     </AuthLayout>
   );

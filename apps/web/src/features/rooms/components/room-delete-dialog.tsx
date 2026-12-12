@@ -3,7 +3,7 @@ export function RoomDeleteDialog({ roomName, busy, onConfirm, onCancel }: Props)
   return <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-5 backdrop-blur-sm" onMouseDown={(event) => {
     if (event.target === event.currentTarget && !busy) onCancel();
   }}>
-    <section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#151a1c] p-6 shadow-2xl">
+    <section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description" className="w-full max-w-md rounded-2xl border border-white/15 bg-[#151a1c] p-6">
       <p className="jr-eyebrow">Permanent action</p>
       <h2 id="delete-title" className="mt-3 text-xl font-semibold">Delete “{roomName}”?</h2>
       <p id="delete-description" className="mt-3 text-sm leading-6 text-zinc-400">This permanently removes the room and its invitation links. Members will lose access. This cannot be undone.</p>

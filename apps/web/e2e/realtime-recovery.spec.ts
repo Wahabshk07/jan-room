@@ -52,6 +52,10 @@ function connect(token: string): Promise<Socket> {
   });
 }
 
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name === "mobile-chrome", "API process recovery is viewport-independent");
+});
+
 test("room queue, playback and chat recover after the API process restarts", async ({ request }) => {
   test.setTimeout(90_000);
   let server = await startApi();
